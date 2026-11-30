@@ -1,0 +1,185 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a8cade3..8e7a69b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -448,7 +448,7 @@ else()
+ endif()
+ message("Compiler version: ${CMAKE_CXX_COMPILER_VERSION}")
+ 
+-if (CLANG AND UNIX AND NOT APPLE AND NOT __ARM_NEON)
++if (CLANG AND UNIX AND NOT APPLE AND NOT __ARM_NEON AND NOT EMSCRIPTEN)
+     find_program(LLD_EXECUTABLE NAMES ld.lld lld)
+     if (LLD_EXECUTABLE)
+         message("Linker        : lld (${LLD_EXECUTABLE})")
+@@ -507,7 +507,11 @@ SET(STATIC_LIBS "${PROJECT_BINARY_DIR}/libiqtree3.a")
+ # detect 32 or 64 bit binary
+ ##################################################################
+ set (BINARY32 "FALSE")
+-if(CMAKE_SIZEOF_VOID_P EQUAL 4 OR IQTREE_FLAGS MATCHES "m32")
++if(EMSCRIPTEN)
++    set (BINARY32 "TRUE")
++    add_definitions(-DBINARY32)
++    message("Target binary : wasm32 (Emscripten)")
++elseif(CMAKE_SIZEOF_VOID_P EQUAL 4 OR IQTREE_FLAGS MATCHES "m32")
+     error("32-bit compilation is not supported")
+ else()
+     message("Target binary : 64-bit")
+diff --git a/main/phylotesting.cpp b/main/phylotesting.cpp
+index 3179080..8819758 100644
+--- a/main/phylotesting.cpp
++++ b/main/phylotesting.cpp
+@@ -1486,12 +1486,12 @@ void runModelFinder(Params &params, IQTree &iqtree, ModelCheckpoint &model_info,
+         if (mem_size >= getMemorySize()) {
+             outError("Memory required exceeds your computer RAM size!");
+         }
+-    }
+ #ifdef BINARY32
+-    if (mem_size >= 2000000000) {
+-        outError("Memory required exceeds 2GB limit of 32-bit executable");
+-    }
++        if (mem_size >= 2000000000) {
++            outError("Memory required exceeds 2GB limit of 32-bit executable");
++        }
+ #endif
++    }
+ 
+     if (iqtree.isSuperTree()) {
+         // partition model selection
+diff --git a/pll/hardware.c b/pll/hardware.c
+index 63677fe..f6b6714 100644
+--- a/pll/hardware.c
++++ b/pll/hardware.c
+@@ -30,6 +30,8 @@ static __inline void cpuid(unsigned int op, int count,
+ 	*ebx = regs[1];
+ 	*ecx = regs[2];
+ 	*edx = regs[3];
++#elif defined(__EMSCRIPTEN__)
++  *eax = *ebx = *ecx = *edx = 0;
+ #elif !defined (__ARM_NEON)
+ 	*eax = op;
+   *ecx = count;
+diff --git a/pll/utils.c b/pll/utils.c
+index 7aa3a2d..bc349ff 100644
+--- a/pll/utils.c
++++ b/pll/utils.c
+@@ -3505,7 +3505,7 @@ int pllInitModel (pllInstance * tr, partitionList * partitions)
+   
+ #if ! (defined(__ppc) || defined(__powerpc__) || defined(PPC))
+ #if (defined(__AVX) || defined(__SSE3))
+-#if !defined(__ARM_NEON) // flush zero always on in NEON
++#if !defined(__ARM_NEON) && !defined(__EMSCRIPTEN__) // flush zero always on in NEON
+   _mm_setcsr( _mm_getcsr() | _MM_FLUSH_ZERO_ON);
+ #endif
+ #endif
+diff --git a/tree/phylokernel.h b/tree/phylokernel.h
+index a3dda87..b4148b0 100644
+--- a/tree/phylokernel.h
++++ b/tree/phylokernel.h
+@@ -1412,7 +1412,11 @@ inline UINT fast_popcount(Vec4ui &x) {
+ }
+ 
+ inline UINT fast_popcount(Vec8ui &x) {
+-#if (defined (__GNUC__) || defined(__clang__)) && !defined(__ARM_NEON)
++#if defined(__EMSCRIPTEN__)
++    MEM_ALIGN_BEGIN uint64_t vec[4] MEM_ALIGN_END;
++    x.store_a(vec);
++    return (UINT)(__builtin_popcountll(vec[0]) + __builtin_popcountll(vec[1]) + __builtin_popcountll(vec[2]) + __builtin_popcountll(vec[3]));
++#elif (defined (__GNUC__) || defined(__clang__)) && !defined(__ARM_NEON)
+     MEM_ALIGN_BEGIN uint64_t vec[4] MEM_ALIGN_END;
+     MEM_ALIGN_BEGIN uint64_t res[4] MEM_ALIGN_END;
+     Vec8ui y;
+diff --git a/vectorclass/instrset.h b/vectorclass/instrset.h
+index 699ee1e..b178965 100755
+--- a/vectorclass/instrset.h
++++ b/vectorclass/instrset.h
+@@ -102,6 +102,13 @@
+ #endif
+ #endif // INSTRSET
+ 
++#if defined(__EMSCRIPTEN__)
++#if INSTRSET < 5
++#error "WebAssembly build of IQ-TREE needs -msse4.1 or higher (no MXCSR rounding modes in wasm)"
++#endif
++static inline void _mm_setcsr(unsigned int) {}       // no MXCSR in WebAssembly; denormals are always computed exactly
++#endif
++
+ #if INSTRSET >= 8 && !defined(__FMA__)
+ // Assume that all processors that have AVX2 also have FMA3
+ #if defined (__GNUC__) && ! defined (__INTEL_COMPILER) && ! defined (__clang__)
+diff --git a/vectorclass/instrset_detect.cpp b/vectorclass/instrset_detect.cpp
+index dae40bc..9b912c1 100755
+--- a/vectorclass/instrset_detect.cpp
++++ b/vectorclass/instrset_detect.cpp
+@@ -20,7 +20,9 @@ namespace VCL_NAMESPACE {
+ // input:  eax = functionnumber, ecx = 0
+ // output: eax = output[0], ebx = output[1], ecx = output[2], edx = output[3]
+ static inline void cpuid (int output[4], int functionnumber) {	
+-#if defined(__GNUC__) && !defined ( __ARM_NEON ) || defined(__clang__) && !defined ( __ARM_NEON )             // use inline assembly, Gnu/AT&T syntax
++#if defined(__EMSCRIPTEN__)
++   output[0] = output[1] = output[2] = output[3] = 0;
++#elif defined(__GNUC__) && !defined ( __ARM_NEON ) || defined(__clang__) && !defined ( __ARM_NEON )             // use inline assembly, Gnu/AT&T syntax
+ 
+    int a, b, c, d;
+    __asm("cpuid" : "=a"(a),"=b"(b),"=c"(c),"=d"(d) : "a"(functionnumber),"c"(0) : );
+@@ -51,7 +53,9 @@ static inline void cpuid (int output[4], int functionnumber) {
+ 
+ // Define interface to xgetbv instruction
+ static inline int64_t xgetbv (int ctr) {	
+-#if (defined (_MSC_FULL_VER) && _MSC_FULL_VER >= 160040000) || (defined (__INTEL_COMPILER) && __INTEL_COMPILER >= 1200) // Microsoft or Intel compiler supporting _xgetbv intrinsic
++#if defined(__EMSCRIPTEN__)
++   return 0;
++#elif (defined (_MSC_FULL_VER) && _MSC_FULL_VER >= 160040000) || (defined (__INTEL_COMPILER) && __INTEL_COMPILER >= 1200) // Microsoft or Intel compiler supporting _xgetbv intrinsic
+ 
+     return _xgetbv(ctr);                                   // intrinsic function for XGETBV
+ 
+@@ -100,7 +104,9 @@ int instrset_detect(void) {
+     if (iset >= 0) {
+         return iset;                                       // called before
+     }
+-#if defined( __ARM_NEON )
++#if defined( __EMSCRIPTEN__ )
++    iset = INSTRSET;                                       // WebAssembly SIMD: SSE level emulated by Emscripten
++#elif defined( __ARM_NEON )
+     iset = 6;                                              // no SSE4.2 for sse2neon.h
+ #else
+     iset = 0;                                              // default value
+diff --git a/vectorclass/vectori128.h b/vectorclass/vectori128.h
+index ea90389..ee66751 100755
+--- a/vectorclass/vectori128.h
++++ b/vectorclass/vectori128.h
+@@ -5354,7 +5354,11 @@ static inline Vec4ui compress_saturated (Vec2uq const & low, Vec2uq const & high
+ static inline uint32_t vml_popcnt (uint32_t a) __attribute__ ((pure));
+ static inline uint32_t vml_popcnt (uint32_t a) {	
+     uint32_t r;
++#if defined(__EMSCRIPTEN__)
++    r = __builtin_popcount(a);
++#else
+     __asm("popcnt %1, %0" : "=r"(r) : "r"(a) : );
++#endif
+     return r;
+ }
+ #else
+@@ -5379,7 +5383,11 @@ static inline uint32_t vml_popcnt (uint32_t a) {
+ static inline uint32_t bit_scan_forward (uint32_t a) __attribute__ ((pure));
+ static inline uint32_t bit_scan_forward (uint32_t a) {	
+     uint32_t r;
++#if defined(__EMSCRIPTEN__)
++    r = __builtin_ctz(a);
++#else
+     __asm("bsfl %1, %0" : "=r"(r) : "r"(a) : );
++#endif
+     return r;
+ }
+ #else
+@@ -5395,7 +5403,11 @@ static inline uint32_t bit_scan_forward (uint32_t a) {
+ static inline uint32_t bit_scan_reverse (uint32_t a) __attribute__ ((pure));
+ static inline uint32_t bit_scan_reverse (uint32_t a) {	
+     uint32_t r;
++#if defined(__EMSCRIPTEN__)
++    r = 31 - __builtin_clz(a);
++#else
+     __asm("bsrl %1, %0" : "=r"(r) : "r"(a) : );
++#endif
+     return r;
+ }
+ #else

@@ -1,0 +1,64 @@
+cff-version: 1.2.0
+message: "If you use PhyloSense, please cite it as below, and also cite the programs it ran for you (MAFFT, FastTree or IQ-TREE); the full list is in docs/GUIDE.md under 'How to cite'."
+title: "PhyloSense: phylogenetic trees from DNA and protein sequences in the web browser"
+abstract: "PhyloSense aligns DNA and protein sequences with MAFFT and builds phylogenetic trees with Neighbor-Joining, FastTree and IQ-TREE, all compiled to WebAssembly and running inside the web browser, with tools to colour, annotate and export the trees."
+type: software
+authors:
+  - family-names: Kumar
+    given-names: Neeraj
+version: "2.0"
+date-released: "2026-11-30"
+license: GPL-2.0-or-later
+repository-code: "https://github.com/neyraz/PhyloSense"
+url: "https://neyraz.github.io/PhyloSense/"
+keywords:
+  - phylogenetics
+  - phylogenetic tree
+  - multiple sequence alignment
+  - MAFFT
+  - IQ-TREE
+  - FastTree
+  - WebAssembly
+references:
+  - type: article
+    authors:
+      - family-names: Katoh
+        given-names: K.
+      - family-names: Standley
+        given-names: D. M.
+    title: "MAFFT multiple sequence alignment software version 7: improvements in performance and usability"
+    journal: "Molecular Biology and Evolution"
+    year: 2013
+    volume: 30
+    issue: 4
+    start: 772
+    end: 780
+    doi: "10.1093/molbev/mst010"
+  - type: article
+    authors:
+      - family-names: Price
+        given-names: Morgan N.
+      - family-names: Dehal
+        given-names: Paramvir S.
+      - family-names: Arkin
+        given-names: Adam P.
+    title: "FastTree 2 – approximately maximum-likelihood trees for large alignments"
+    journal: "PLoS ONE"
+    year: 2010
+    volume: 5
+    issue: 3
+    start: "e9490"
+    doi: "10.1371/journal.pone.0009490"
+  - type: article
+    authors:
+      - family-names: Wong
+        given-names: T. K. F.
+      - family-names: Ly-Trong
+        given-names: N.
+      - family-names: Ren
+        given-names: H.
+      - name: "et al."
+    title: "IQ-TREE 3: phylogenomic inference software using complex evolutionary models"
+    journal: "Molecular Biology and Evolution"
+    year: 2026
+    doi: "10.1093/molbev/msag117"

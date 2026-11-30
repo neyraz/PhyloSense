@@ -1,0 +1,10 @@
+const NJ = require('../src/workers/nj-worker.js'); const fs = require('fs');
+const recs = fs.readFileSync(process.argv[2], 'utf8').split('>').slice(1).map((b) => { const [h, ...s] = b.split('\n'); return [h.trim(), s.join('').trim()]; });
+const ids = recs.map((r) => r[0]), seqs = recs.map((r) => r[1]);
+const type = process.argv[3], model = process.argv[4];
+const codes = NJ.encode(seqs, type); const { D } = NJ.distances(codes, null, type, model);
+const n = ids.length; const rows = [];
+for (let i = 0; i < n; i++) rows.push(Array.from(D.slice(i * n, i * n + n)));
+fs.writeFileSync('nj_matrix.json', JSON.stringify({ ids, rows }));
+const t0 = Date.now(); const r = NJ.run({ ids, seqs, seqType: type, model, boots: +process.argv[5] || 0, seed: 1 }, () => {});
+fs.writeFileSync('nj_js.nwk', r.newick); console.log(JSON.stringify({ ms: Date.now() - t0, info: r.info }));

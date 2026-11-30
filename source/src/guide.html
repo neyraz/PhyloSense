@@ -1,0 +1,347 @@
+<p><strong>Align. Analyze. Visualize.</strong> PhyloSense builds phylogenetic trees from DNA or protein sequences, entirely in your web browser. This guide explains every step, every option and how to read the result.</p>
+<h2 id="g-what-phylosense-is-for">What PhyloSense is for</h2>
+<p>PhyloSense takes a set of related sequences, lines them up (an <em>alignment</em>) and estimates the family tree that best explains their differences (a <em>phylogeny</em>).</p>
+<div class="gtable"><table>
+<thead>
+<tr>
+<th>You have…</th>
+<th>PhyloSense works on…</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Genes</strong> (DNA)</td>
+<td>The DNA sequences directly</td>
+<td>16S rRNA genes, intergenic regions</td>
+</tr>
+<tr>
+<td><strong>Protein-coding genes</strong></td>
+<td>DNA aligned codon by codon, so gaps never break a codon</td>
+<td><em>mrcA</em> genes from several strains</td>
+</tr>
+<tr>
+<td><strong>Proteins</strong></td>
+<td>Amino-acid sequences</td>
+<td>Penicillin-binding proteins from many bacteria</td>
+</tr>
+<tr>
+<td><strong>Organisms</strong></td>
+<td>One <em>marker</em> gene or protein per organism</td>
+<td>16S rRNA, RpoB or GyrB to place a new isolate</td>
+</tr>
+</tbody>
+</table></div>
+<p>What it does <strong>not</strong> do yet: build trees from whole genomes (core-genome alignments, many concatenated genes, or genome distances such as ANI). For a species tree from genomes, use a dedicated genome pipeline; PhyloSense is ideal for single genes and protein families.</p>
+<p><strong>Privacy.</strong> The alignment and tree programs (MAFFT 7.525, FastTree 2.2.0 and IQ-TREE 3.1.4) run on your own computer, inside the page. Your sequences are never uploaded. Only the <em>Search</em>, <em>Fetch</em> and <em>Get taxonomy</em> buttons use the internet, and they send only your search words, accession numbers or organism names to UniProt or NCBI.</p>
+<h2 id="g-quick-start-5-minutes">Quick start (5 minutes)</h2>
+<ol>
+<li><strong>Sequences.</strong> Click <em>34 class A PBPs (protein)</em> to load the example (or add your own, see below).</li>
+<li><strong>Alignment.</strong> Open the <em>Alignment</em> step, keep <em>Auto</em> and click <strong>Align</strong>.</li>
+<li><strong>Tree.</strong> Open the <em>Tree</em> step, choose <strong>Fast: FastTree</strong> and click <strong>Build tree</strong>.</li>
+<li><strong>Colour it.</strong> Click <strong>Get taxonomy</strong>, then <strong>Colour clades by group</strong>, then <strong>Elegant look</strong>.</li>
+<li><strong>Export.</strong> Click <strong>Figure…</strong> and save a PDF, SVG or PNG. Click <strong>Save project</strong> to keep everything.</li>
+</ol>
+<h2 id="g-step-1-add-sequences">Step 1: Add sequences</h2>
+<h3 id="g-four-ways-to-add-sequences">Four ways to add sequences</h3>
+<ul>
+<li><strong>Paste</strong> FASTA text into the <em>Paste</em> box and click <em>Add pasted sequences</em>. A FASTA record is a line starting with <code>&gt;</code> (the name) followed by the sequence.</li>
+<li><strong>Files.</strong> Drop FASTA files anywhere on the page or click <em>Choose files…</em> (<code>.fa</code>, <code>.fasta</code>, <code>.fas</code>, <code>.faa</code>, <code>.fna</code>, <code>.ffn</code>, <code>.txt</code>, <code>.aln</code>).</li>
+<li><strong>Accessions.</strong> In <em>From UniProt or NCBI → Accessions</em>, type accession numbers (one per line or separated by commas) and click <strong>Fetch</strong>. <em>Detect database</em> recognises UniProt (for example <code>P02918</code>), NCBI Protein (<code>WP_…</code>, <code>NP_…</code>, <code>XP_…</code>) and treats the rest as NCBI Nucleotide.</li>
+<li><strong>Search.</strong> In <em>From UniProt or NCBI → Search</em>, type what you want, choose a database and click <strong>Search</strong>. Tick the hits you want and click <strong>Add selected</strong>.</li>
+</ul>
+<div class="gtable"><table>
+<thead>
+<tr>
+<th>Database</th>
+<th>Best for</th>
+<th>Example searches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UniProt, reviewed (Swiss-Prot)</td>
+<td>Well-annotated proteins; a clean starting set</td>
+<td><code>gene:mrcA</code>, <code>penicillin-binding protein 1A</code></td>
+</tr>
+<tr>
+<td>UniProt, all</td>
+<td>Many more proteins, less curated</td>
+<td><code>gene:mrcA AND taxonomy_id:1224</code></td>
+</tr>
+<tr>
+<td>NCBI Protein</td>
+<td>RefSeq and GenBank proteins</td>
+<td><code>mrcA[gene] AND Myxococcus[orgn]</code>, add <code>refseq[filter]</code></td>
+</tr>
+<tr>
+<td>NCBI Nucleotide</td>
+<td>Genes such as 16S rRNA</td>
+<td><code>16S ribosomal RNA[title] AND Myxococcus[orgn] AND 1200:1600[slen]</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Records longer than 100,000 letters (usually whole genomes) are shown greyed out and cannot be added. Narrow searches give better trees than very large ones: 20–200 well-chosen sequences is a good range.</p>
+<h3 id="g-names">Names</h3>
+<p>PhyloSense makes short, readable names: UniProt records become <em>Organism gene (accession)</em>, NCBI proteins become <em>Organism (accession)</em>, and other files keep the first word of the FASTA header. The full header is kept as the description. You can <strong>edit any name</strong> in the <em>Your sequences</em> table; names must be unique so you can tell tips apart.</p>
+<h3 id="g-sequence-type">Sequence type</h3>
+<p>Choose <strong>Protein</strong>, <strong>DNA (non-coding or mixed)</strong> or <strong>DNA, protein-coding</strong>. PhyloSense guesses the type, but check it. In the protein-coding mode the DNA is translated, the proteins are aligned, and the codons are put back in place, so the alignment respects the reading frame (a final stop codon is removed).</p>
+<h3 id="g-checks">Checks</h3>
+<p>The <em>Checks</em> column and the box under the length histogram flag common problems:</p>
+<ul>
+<li><strong>Identical</strong> sequences add nothing to the tree. <em>Remove duplicates</em> keeps the first copy.</li>
+<li><strong>Short</strong> sequences (less than half the median length) are often fragments and are placed less reliably.</li>
+<li><strong>Unusual letters</strong> usually mean the sequence type is wrong.</li>
+<li><strong>Stop codons inside</strong> a protein or coding sequence often mean a pseudogene, a sequencing error or the wrong reading frame.</li>
+<li><strong>Same name</strong> as another sequence.</li>
+<li>Fewer than 4 sequences cannot make a meaningful tree.</li>
+</ul>
+<p>Untick a sequence to leave it out without deleting it.</p>
+<h3 id="g-groups-and-taxonomy">Groups and taxonomy</h3>
+<p>Colouring sequences by group (genus, phylum, host, protein class…) makes trees much easier to read. There are two ways.</p>
+<p><strong>Get taxonomy</strong> looks up the organism and its lineage (domain, phylum, class, order, family, genus, species) for every sequence:</p>
+<ul>
+<li>UniProt accessions (also inside names such as <code>PBP1A_Ecoli_P02918</code>) are looked up at UniProt, which returns the lineage.</li>
+<li>NCBI accessions are looked up at NCBI, then the lineage comes from NCBI Taxonomy.</li>
+<li>Taxon ids (<code>OX=</code> in UniProt headers) and organism names in square brackets (as in NCBI headers) also work.</li>
+</ul>
+<p>The lineage is added to your groups table as the columns <em>Organism, Domain, Phylum, Class, Order, Family, Genus</em> and <em>Species</em>. PhyloSense then colours by the most detailed rank that still has 2–8 groups; change it with <strong>Colour by</strong>.</p>
+<p><strong>Load groups table…</strong> reads your own table (CSV or tab-separated, for example exported from Excel). The first column holds sequence names (or accessions, or any unique part of the name); the other columns hold groups or numbers:</p>
+<pre><code>sequence,class,organism group,MIC
+PBP1A_Ecoli_P02918,PBP1A,Gammaproteobacteria,4
+PBP1B_Ecoli_P02919,PBP1B,Gammaproteobacteria,8
+PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
+</code></pre>
+<p>Groups get the same colour everywhere: in the sequence table, the alignment and the tree. Columns with numbers can be shown next to the tree as bars or heatmaps.</p>
+<h2 id="g-step-2-align">Step 2: Align</h2>
+<p>An alignment puts the sequences in rows so that each <strong>column</strong> holds positions that descend from the same ancestral position (homologous positions). Every tree method compares sequences column by column, so a good alignment is the foundation of a good tree.</p>
+<h3 id="g-alignment-methods-mafft">Alignment methods (MAFFT)</h3>
+<div class="gtable"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Auto</strong></td>
+<td>Most data. MAFFT picks an accurate method for small sets and a fast one for large sets.</td>
+</tr>
+<tr>
+<td><strong>L-INS-i</strong></td>
+<td>The most accurate choice for up to about 200 sequences with one conserved domain, such as most protein families.</td>
+</tr>
+<tr>
+<td><strong>G-INS-i</strong></td>
+<td>Sequences of similar length that align over their whole length.</td>
+</tr>
+<tr>
+<td><strong>E-INS-i</strong></td>
+<td>Sequences with long unalignable regions (for example extra domains or long insertions).</td>
+</tr>
+<tr>
+<td><strong>FFT-NS-i</strong></td>
+<td>Medium-size sets; iterative refinement.</td>
+</tr>
+<tr>
+<td><strong>FFT-NS-2</strong></td>
+<td>Fast, for large sets (hundreds to thousands of sequences).</td>
+</tr>
+</tbody>
+</table></div>
+<p>If your sequences are already aligned (same length, with gaps), click <strong>Use my sequences as the alignment</strong>.</p>
+<h3 id="g-reading-the-alignment-view">Reading the alignment view</h3>
+<ul>
+<li>The <strong>overview</strong> strip shows the whole alignment; click it to jump to a position.</li>
+<li><strong>Colour</strong>: <em>By conservation</em> shades each residue that matches the most common residue of its column, darker when more sequences share it (from 40%, 60% and 80% of the sequences); <em>By chemistry</em> (ClustalX-like) colours residues by type (hydrophobic, charged, polar…) where most of the column has that type; <em>By hydrophobicity</em> shows hydrophobic residues in orange and hydrophilic ones in blue; <em>Nucleotides</em> colours A, C, G and T.</li>
+<li>The <strong>logo</strong> above the alignment shows the information content of each column in bits: tall letters mark conserved positions, short stacks mark variable ones.</li>
+<li><strong>Number by</strong> a sequence numbers the columns by that sequence's own positions, so you can find residue 62 of your protein.</li>
+<li><strong>Find motif</strong> highlights a motif in every sequence. Use letters, <code>x</code> for any residue, <code>[ST]</code> for a choice, <code>x(2)</code> for repeats, <code>&lt;</code> for the start and <code>&gt;</code> for the end. Dashes are allowed: <code>S-x-x-K</code> is the same as <code>SxxK</code>. Saved motifs appear as chips you can click again.</li>
+</ul>
+<h3 id="g-removing-gappy-columns-trimming">Removing gappy columns (trimming)</h3>
+<p>By default, columns where <strong>more than 50% of the sequences have a gap</strong> are removed before building trees (they are shaded in the alignment view). Such columns are mostly insertions in a few sequences and add noise rather than signal. Lower the threshold (for example 20%) to keep only well-aligned columns of divergent families; raise it (or untick it) for very similar sequences where every site matters. In the protein-coding mode, whole codons are kept or removed. The metrics above the alignment show how many columns go to the tree programs, and both the full and the trimmed alignment can be downloaded.</p>
+<h2 id="g-step-3-build-the-tree">Step 3: Build the tree</h2>
+<div class="gtable"><table>
+<thead>
+<tr>
+<th></th>
+<th>Quick: Neighbor-Joining</th>
+<th>Fast: FastTree</th>
+<th>Publication: IQ-TREE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Kind of method</strong></td>
+<td>Distance</td>
+<td>Approximately maximum likelihood</td>
+<td>Maximum likelihood</td>
+</tr>
+<tr>
+<td><strong>Time</strong></td>
+<td>Seconds</td>
+<td>Seconds to minutes</td>
+<td>Minutes (longer for big sets)</td>
+</tr>
+<tr>
+<td><strong>Models</strong></td>
+<td>DNA: Kimura 2-parameter, Jukes–Cantor, p-distance. Protein: Poisson, p-distance</td>
+<td>DNA: GTR, Jukes–Cantor. Protein: LG, WAG, JTT; optional Gamma (+G)</td>
+<td><strong>ModelFinder</strong> chooses the best model, or a fixed model</td>
+</tr>
+<tr>
+<td><strong>Branch support</strong></td>
+<td>Standard bootstrap (100–1000 replicates)</td>
+<td>SH-like local support</td>
+<td>Ultrafast bootstrap (UFBoot), optionally with SH-aLRT</td>
+</tr>
+<tr>
+<td><strong>Use it for</strong></td>
+<td>A first look</td>
+<td>Large sets; checking an alignment</td>
+<td>The tree you publish</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Which one?</strong> Start with FastTree to check that the sequences and alignment make sense. Build the final tree with IQ-TREE and the default <em>ModelFinder</em> plus <em>1000 ultrafast bootstraps</em> (add SH-aLRT for a second, independent support value).</p>
+<p><strong>ModelFinder</strong> compares many substitution models and picks the one with the best Bayesian information criterion (BIC). For proteins, <em>common protein models (LG, WAG, JTT, Q.pfam)</em> is fast and usually enough; <em>all protein models</em> tests many more and is slower. <strong>Seed</strong> makes an IQ-TREE run repeatable: the same data, settings and seed give the same tree.</p>
+<p><strong>While it runs.</strong> The live panel shows the stages and the log-likelihood (higher is better); the curve flattening out means the search is converging. The engines run on a single processor core, so keep the browser tab in front: browsers slow down background tabs. <strong>Stop</strong> cancels the run.</p>
+<p><strong>Your trees.</strong> Every tree you build is kept in the <em>Your trees</em> gallery with its method, model, support type, log-likelihood and run time. Click a card to show that tree; download its Newick file or the full IQ-TREE report from the card. <strong>Run details</strong> under the tree gives the methods text for your paper (program versions, alignment method, trimming, model and support).</p>
+<h2 id="g-reading-and-interpreting-a-tree">Reading and interpreting a tree</h2>
+<h3 id="g-parts-of-a-tree">Parts of a tree</h3>
+<ul>
+<li><strong>Tips</strong> (leaves) are your sequences. <strong>Nodes</strong> are inferred common ancestors. <strong>Branches</strong> connect them.</li>
+<li>A <strong>clade</strong> is a node with everything descended from it. Sequences in the same clade share a common ancestor that is not shared with sequences outside it.</li>
+<li>Rotating the two branches of a node (<em>Swap branches</em>) does not change the tree. Only the grouping matters, not the vertical order of the names, and neighbouring names are not necessarily close relatives.</li>
+</ul>
+<h3 id="g-the-root">The root</h3>
+<p>The methods in PhyloSense estimate <strong>unrooted</strong> trees: they tell you how the sequences are connected, not where the common ancestor sits. To draw the tree, PhyloSense places the root at the <strong>midpoint</strong> of the longest path between two tips, which is reasonable when sequences evolve at similar rates. A better way is an <strong>outgroup</strong>: include a few sequences that you know branched off earlier (for example a related protein family or a more distant phylum) and click their branch, then <em>Root on this branch</em>. The <em>Unrooted</em> layout shows the tree without any root.</p>
+<h3 id="g-branch-lengths-and-the-scale-bar">Branch lengths and the scale bar</h3>
+<p>In the <em>Branch lengths</em> view, the horizontal length of a branch is the estimated number of changes per site (substitutions per site). The scale bar shows how long a length of, say, 0.1 is: about one change per ten sites. Very long branches can mean a fast-evolving sequence, but also a misaligned sequence, a fragment, or a sequence that does not belong to the family; check them in the alignment. The <em>Cladogram</em> view ignores branch lengths and lines up all tips: good for reading the grouping and for elegant figures, but it hides how different the sequences are.</p>
+<h3 id="g-branch-support">Branch support</h3>
+<p>Support values say how strongly the data back each branch (each split of the tree into two groups). They do not mean the same thing for every method:</p>
+<div class="gtable"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Support</th>
+<th>How to read it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Quick (NJ)</td>
+<td>Standard bootstrap (%)</td>
+<td>Conservative. A common rule of thumb is ≥ 70%, which came from simulations where such clades were real more than 95% of the time under the conditions tested (Hillis &amp; Bull 1993). Treat it as a rough guide.</td>
+</tr>
+<tr>
+<td>FastTree</td>
+<td>SH-like local support (0–1, shown here × 100)</td>
+<td>A quick test of each branch against its two nearest alternatives. The FastTree authors give no cut-off; they describe 0.95–1 as strongly supported.</td>
+</tr>
+<tr>
+<td>IQ-TREE</td>
+<td>Ultrafast bootstrap (UFBoot, %)</td>
+<td>Less biased than the standard bootstrap, so the numbers are not comparable. The IQ-TREE authors advise relying on a branch only if UFBoot ≥ 95%.</td>
+</tr>
+<tr>
+<td>IQ-TREE</td>
+<td>SH-aLRT (%) + UFBoot</td>
+<td>One can be more confident in a clade with SH-aLRT ≥ 80% <strong>and</strong> UFBoot ≥ 95% (IQ-TREE FAQ).</td>
+</tr>
+</tbody>
+</table></div>
+<p>These recommendations are for single-gene trees. In PhyloSense, <strong>dots</strong> show support: a filled dot for <em>strong</em> (default ≥ 95), an open dot for <em>moderate</em> (default ≥ 70); change both thresholds next to <em>Support</em>. <em>Numbers</em> shows the values instead. When IQ-TREE computed both SH-aLRT and UFBoot, the marks use the UFBoot value and hovering a node shows both. <strong>Collapse support below</strong> shows weakly supported branches as unresolved (several branches from one node); this changes only the view, never the tree itself.</p>
+<h3 id="g-common-pitfalls">Common pitfalls</h3>
+<ul>
+<li><strong>A gene tree is not a species tree.</strong> Gene duplication, horizontal gene transfer (common in bacteria) and gene loss can make a gene's history differ from the organisms' history.</li>
+<li><strong>Paralogs mixed with orthologs.</strong> If your set contains several paralogs per organism (for example PBP1A and PBP1B), they form separate clades; compare like with like.</li>
+<li><strong>Long-branch attraction.</strong> Very long branches can be pulled together artificially. Adding sequences that break up long branches, using a better model (IQ-TREE with ModelFinder) and removing problematic sequences help.</li>
+<li><strong>Fragments and wrong sequences.</strong> Partial or misannotated sequences produce odd placements and long branches. Use the checks in step 1.</li>
+<li><strong>Too little information.</strong> Very similar sequences or short alignments give many weakly supported branches. That is a true limitation of the data, not of the program.</li>
+</ul>
+<h2 id="g-changing-the-look">Changing the look</h2>
+<h3 id="g-layout">Layout</h3>
+<ul>
+<li><strong>Rectangular</strong>: the standard layout; best for reading names and for data columns and the alignment window.</li>
+<li><strong>Circular</strong>: fits many sequences in a square.</li>
+<li><strong>Half circle</strong>: the root at the bottom centre and tips on an arc; an elegant overview for posters and talks.</li>
+<li><strong>Unrooted</strong>: shows relationships without a root. Names that would overlap are fanned out with dotted leader lines.</li>
+</ul>
+<p><strong>Branch lengths / Cladogram</strong> switches between true branch lengths and lined-up tips.</p>
+<h3 id="g-style-and-colour">Style and colour</h3>
+<ul>
+<li><strong>Style</strong>: <em>Publication</em> (black on white, coloured bands), <em>Presentation</em> (thicker, coloured branches) or <em>Dark</em>.</li>
+<li><strong>Branches</strong>: <em>Straight</em> or <em>Curved</em>.</li>
+<li><strong>Clade colour</strong>: <em>Bands</em> shade a coloured clade from its node to the names; <em>Wedges</em> shade it from the root outwards.</li>
+<li><strong>Names</strong>: untick to hide the names and show small dots instead (hover a dot to see the name).</li>
+<li><strong>Palette</strong>: <em>Colour-blind safe</em> (based on the Okabe–Ito colours, the default) or <em>Vibrant</em>. Clade colours made from groups follow the palette.</li>
+<li><strong>Elegant look</strong> applies a half circle, curved branches, coloured wedges, a cladogram and no names in one click; <strong>Classic look</strong> goes back to a rectangular tree with branch lengths and names.</li>
+<li><strong>Italic species</strong>, <strong>Line up names</strong> and <strong>Text</strong> size do what they say.</li>
+</ul>
+<h3 id="g-clades">Clades</h3>
+<ul>
+<li><strong>Colour clades by group</strong> colours every largest clade whose sequences all belong to one group and names the biggest clade of each group. If all sequences share a higher group (for example the domain <em>Bacteria</em>), that name is written under the root of the half circle.</li>
+<li><strong>Click a node</strong> to colour a clade, name it, collapse it into a triangle, swap its branches or root the tree there. Click the root to <em>Name the root</em>. Click a name to colour that name.</li>
+<li><strong>Remove clade colours</strong> clears all clade colours and names. <strong>Undo</strong> reverses any tree edit.</li>
+</ul>
+<h3 id="g-data-next-to-the-tree">Data next to the tree</h3>
+<ul>
+<li><strong>Data columns</strong>: show groups as colour strips (rings in circular layouts) and numbers (length, GC content, gaps, or any number column from your table) as bars or heatmaps.</li>
+<li><strong>Alignment beside tree</strong> (rectangular layout): shows a window of the alignment next to the names, for example around a saved motif.</li>
+<li><strong>Find sequences</strong>: type part of a name to highlight matching tips.</li>
+<li><strong>Zoom</strong> with the buttons or Ctrl + mouse wheel; drag to move; the minimap shows where you are. Hover a name to trace its path to the root.</li>
+<li><strong>Saved styles</strong> store the current look under a name and apply it to other trees and projects.</li>
+</ul>
+<h2 id="g-figures-and-export">Figures and export</h2>
+<p><strong>Figure…</strong> prepares a publication figure. Choose the width (one journal column 85 mm, 1.5 columns 120 mm, two columns 175 mm, or custom), the font and the text size in points, and whether to show the legend and the scale bar. The preview shows the result at that size. Save as <strong>SVG</strong> (editable in Inkscape, Illustrator or Affinity Designer), <strong>PDF</strong>, or <strong>PNG</strong> at 300 or 600 dpi. The figure follows the tree view (layout, style, colours, support marks, data columns and the alignment window).</p>
+<p>Other exports: <strong>SVG</strong> and <strong>PNG</strong> of the current view, <strong>Print / PDF</strong>, and <strong>Newick</strong> (the tree as text with your names, for iTOL, FigTree, R or Python). The alignment page downloads the full and the trimmed alignment as FASTA.</p>
+<h2 id="g-projects-limits-and-privacy">Projects, limits and privacy</h2>
+<ul>
+<li><strong>Save project</strong> stores everything (sequences, groups table, alignment, all trees, colours and settings) in one <code>.json</code> file on your computer. <strong>Open project…</strong> loads it again; <strong>New</strong> starts over.</li>
+<li><strong>Offline</strong>: once the page has loaded, aligning and tree building work without internet.</li>
+<li><strong>Size</strong>: a few hundred sequences of typical gene or protein length work well. IQ-TREE runs on one processor core in the browser, so very large sets take long; use FastTree for them.</li>
+<li><strong>Network use</strong>: only <em>Search</em>, <em>Fetch</em> and <em>Get taxonomy</em> connect to UniProt (rest.uniprot.org) and NCBI (eutils.ncbi.nlm.nih.gov), sending only search words, accessions or organism names.</li>
+</ul>
+<h2 id="g-how-to-cite">How to cite</h2>
+<p>Please cite the programs and methods you used (the <em>Run details</em> text lists them):</p>
+<ul>
+<li><strong>MAFFT</strong>: Katoh K, Standley DM (2013) MAFFT multiple sequence alignment software version 7: improvements in performance and usability. <em>Mol Biol Evol</em> 30(4):772–780. doi:10.1093/molbev/mst010</li>
+<li><strong>FastTree</strong>: Price MN, Dehal PS, Arkin AP (2010) FastTree 2 – approximately maximum-likelihood trees for large alignments. <em>PLoS ONE</em> 5(3):e9490. doi:10.1371/journal.pone.0009490</li>
+<li><strong>IQ-TREE</strong>: Wong TKF, Ly-Trong N, Ren H, et al. (2026) IQ-TREE 3: phylogenomic inference software using complex evolutionary models. <em>Mol Biol Evol</em> msag117. doi:10.1093/molbev/msag117</li>
+<li><strong>ModelFinder</strong>: Kalyaanamoorthy S, Minh BQ, Wong TKF, von Haeseler A, Jermiin LS (2017) ModelFinder: fast model selection for accurate phylogenetic estimates. <em>Nat Methods</em> 14:587–589. doi:10.1038/nmeth.4285</li>
+<li><strong>Ultrafast bootstrap</strong>: Hoang DT, Chernomor O, von Haeseler A, Minh BQ, Vinh LS (2018) UFBoot2: improving the ultrafast bootstrap approximation. <em>Mol Biol Evol</em> 35(2):518–522. doi:10.1093/molbev/msx281</li>
+<li><strong>SH-aLRT</strong>: Guindon S, Dufayard JF, Lefort V, Anisimova M, Hordijk W, Gascuel O (2010) New algorithms and methods to estimate maximum-likelihood phylogenies: assessing the performance of PhyML 3.0. <em>Syst Biol</em> 59(3):307–321. doi:10.1093/sysbio/syq010</li>
+<li><strong>Neighbor-Joining</strong>: Saitou N, Nei M (1987) The neighbor-joining method: a new method for reconstructing phylogenetic trees. <em>Mol Biol Evol</em> 4(4):406–425.</li>
+<li><strong>Bootstrap</strong>: Felsenstein J (1985) Confidence limits on phylogenies: an approach using the bootstrap. <em>Evolution</em> 39(4):783–791. doi:10.1111/j.1558-5646.1985.tb00420.x</li>
+</ul>
+<p>Substitution models (cite the one in your <em>Run details</em>):</p>
+<ul>
+<li><strong>LG</strong>: Le SQ, Gascuel O (2008) An improved general amino acid replacement matrix. <em>Mol Biol Evol</em> 25(7):1307–1320. doi:10.1093/molbev/msn067</li>
+<li><strong>WAG</strong>: Whelan S, Goldman N (2001) A general empirical model of protein evolution derived from multiple protein families using a maximum-likelihood approach. <em>Mol Biol Evol</em> 18(5):691–699. doi:10.1093/oxfordjournals.molbev.a003851</li>
+<li><strong>JTT</strong>: Jones DT, Taylor WR, Thornton JM (1992) The rapid generation of mutation data matrices from protein sequences. <em>Comput Appl Biosci</em> 8(3):275–282. doi:10.1093/bioinformatics/8.3.275</li>
+<li><strong>Q.pfam</strong>: Minh BQ, Dang CC, Vinh LS, Lanfear R (2021) QMaker: fast and accurate method to estimate empirical models of protein evolution. <em>Syst Biol</em> 70(5):1046–1060. doi:10.1093/sysbio/syab010</li>
+<li><strong>GTR</strong>: Tavaré S (1986) Some probabilistic and statistical problems in the analysis of DNA sequences. <em>Lectures on Mathematics in the Life Sciences</em> 17:57–86.</li>
+<li><strong>HKY</strong>: Hasegawa M, Kishino H, Yano T (1985) Dating of the human-ape splitting by a molecular clock of mitochondrial DNA. <em>J Mol Evol</em> 22(2):160–174. doi:10.1007/BF02101694</li>
+<li><strong>Kimura 2-parameter</strong>: Kimura M (1980) A simple method for estimating evolutionary rates of base substitutions through comparative studies of nucleotide sequences. <em>J Mol Evol</em> 16(2):111–120. doi:10.1007/BF01731581</li>
+<li><strong>Jukes–Cantor</strong>: Jukes TH, Cantor CR (1969) Evolution of protein molecules. In: Munro HN (ed) <em>Mammalian Protein Metabolism</em>. Academic Press, New York, pp 21–132.</li>
+</ul>
+<p>Further reading on support values: Hillis DM, Bull JJ (1993) An empirical test of bootstrapping as a method for assessing confidence in phylogenetic analysis. <em>Syst Biol</em> 42(2):182–192; the IQ-TREE FAQ (iqtree.github.io/doc/Frequently-Asked-Questions); the FastTree page (morgannprice.github.io/fasttree).</p>
+<h2 id="g-glossary">Glossary</h2>
+<ul>
+<li><strong>Alignment</strong>: sequences arranged in rows so that each column holds homologous positions.</li>
+<li><strong>Bootstrap</strong>: repeating the analysis on resampled alignment columns; the support of a clade is the percentage of repeats that recover it.</li>
+<li><strong>Clade</strong>: an ancestor and all its descendants (a monophyletic group).</li>
+<li><strong>Cladogram</strong>: a tree drawn without branch lengths; only the grouping is shown.</li>
+<li><strong>Gamma (+G)</strong>: lets some sites evolve faster than others, which is almost always the case.</li>
+<li><strong>Homolog / ortholog / paralog</strong>: homologs share an ancestor; orthologs were separated by a speciation, paralogs by a gene duplication.</li>
+<li><strong>Log-likelihood</strong>: how probable the data are under a tree and model; higher (closer to zero) is better for the same data.</li>
+<li><strong>Model (substitution model)</strong>: the rules for how residues change over time, such as LG for proteins or GTR for DNA.</li>
+<li><strong>Newick</strong>: the standard text format for trees, for example <code>((A:0.1,B:0.2):0.05,C:0.3);</code>.</li>
+<li><strong>Outgroup</strong>: sequences known to lie outside the group of interest, used to place the root.</li>
+<li><strong>Polytomy</strong>: a node with more than two branches; an unresolved part of the tree.</li>
+<li><strong>Root</strong>: the common ancestor of all sequences in the tree.</li>
+<li><strong>SH-aLRT / SH-like support</strong>: fast tests of whether a branch is better than its nearest alternatives.</li>
+<li><strong>Substitutions per site</strong>: the unit of branch lengths; the estimated number of changes per alignment column.</li>
+</ul>
