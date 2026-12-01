@@ -1,7 +1,7 @@
 /* PhyloSense offline support. The app is one page; this keeps a copy so the installed app opens
    without internet. It always asks the network first, so a new version shows up as soon as it is online.
    Requests to other sites (UniProt, NCBI) are not touched. */
-const CACHE = 'phylosense-2.3';
+const CACHE = 'phylosense-2.4';
 const FILES = ['./', './index.html', './manifest.webmanifest', './favicon.ico',
   './assets/icons/icon-192.png', './assets/icons/icon-512.png', './assets/icons/icon-maskable-512.png'];
 self.addEventListener('install', (e) => {

@@ -605,7 +605,7 @@
     store.set(EMAIL_KEY, email);
     const S = cur, proj = P;
     if (S.blast) return;
-    const db = $('blastDb').value, job = { stop: false }, st = { set textContent(v) { ui.text(S, 'fetchStatus', v); } };
+    const db = $('blastDb').value, job = { stop: false, t0: performance.now(), text: '', id: '' }, st = { set textContent(v) { job.text = v; ui.text(S, 'fetchStatus', v); } };
     const body = new URLSearchParams({ email, program: 'blastp', stype: 'protein', sequence: q.seq, database: db, exp: $('blastExp').value, scores: $('blastMax').value, alignments: $('blastMax').value, title: APP.name });
     const tax = $('blastTax').value.trim().replace(/\s+/g, '');
     if (tax) { if (!/^\d+(,\d+)*$/.test(tax)) { toast('The taxon filter needs NCBI taxon ID numbers, for example 2 for Bacteria.'); return; } body.set('taxids', tax); }
@@ -616,6 +616,7 @@
       const r = await fetch(EBI_BLAST + '/run', { method: 'POST', body });
       const id = (await r.text()).trim();
       if (!r.ok) throw new Error((id.match(/<description>([\s\S]*?)<\/description>/) || [, id.slice(0, 200)])[1].trim());
+      job.id = id;
       let status = 'QUEUED';
       while (!job.stop) {
         st.textContent = `BLAST ${status === 'QUEUED' ? 'is waiting in the queue' : 'is running'} at EMBL-EBI · ${tick()} (job ${id})`;
@@ -864,7 +865,7 @@
   let alnTimer = null;
   function alnBusy(S, on, t0) {                  // S: the session that is being aligned
     clearInterval(alnTimer);
-    alnOwner = on ? S : null; jobButtons(); renderSessionTabs();
+    alnOwner = on ? S : null; if (on) alnT0 = t0; jobButtons(); renderSessionTabs();
     if (on) { const tick = () => ui.html(S, 'alnStatus', pill('', 'Aligning… ' + fmtTime((performance.now() - t0) / 1000))); tick(); alnTimer = setInterval(tick, 300); }
     else ui.text(S, 'alnProgress', '');
   }
@@ -1269,7 +1270,7 @@
   let buildTimer = null;
   function buildBusy(S, on, t0) {                // S: the session the tree is built for
     clearInterval(buildTimer);
-    buildOwner = on ? S : null; jobButtons(); renderSessionTabs();
+    buildOwner = on ? S : null; if (on) buildT0 = t0; jobButtons(); renderSessionTabs();
     if (on) { const tick = () => ui.html(S, 'buildStatus', pill('', 'Running… ' + fmtTime((performance.now() - t0) / 1000))); tick(); buildTimer = setInterval(tick, 300); }
     else { ui.text(S, 'buildProgress', ''); S.running.tree = null; if (S === cur) { updateTabs(); renderRuns(); } }
   }
@@ -2561,8 +2562,8 @@
   // The page shows one session at a time. Switching keeps everything of the others in memory, and an alignment, tree or
   // BLAST search that is running carries on in its own session; quick look-ups (taxonomy, domains…) finish first.
   const sessions = [];
-  let cur = null, sessionSeq = 0, alnOwner = null, buildOwner = null;
-  const shortJobs = new Set();
+  let cur = null, sessionSeq = 0, alnOwner = null, buildOwner = null, alnT0 = 0, buildT0 = 0;
+  const shortJobs = new Set(), shortT0 = new Map();
   const hasContent = (p) => !!(p && (p.seqs.length || p.runs.length));
   const projOf = (S) => (S === cur ? P : S.P);
   const sessionBusy = (S) => !!(S.running.aln || S.running.tree || S.blast || alnOwner === S || buildOwner === S);
@@ -2571,7 +2572,7 @@
       running: { aln: null, tree: null }, ui: null, tab: null, hitsState: null, blast: null, done: false, fileName: null }, info);
   }
   function quick(name, fn) {                     // a short job: the session cannot be switched until it ends
-    return async (...args) => { shortJobs.add(name); try { return await fn(...args); } finally { shortJobs.delete(name); } };
+    return async (...args) => { shortJobs.add(name); shortT0.set(name, performance.now()); try { return await fn(...args); } finally { shortJobs.delete(name); shortT0.delete(name); } };
   }
   const currentTab = () => ['home', 'seqs', 'aln', 'tree'].find((t) => !$('tab-' + t).hidden) || 'seqs';
   // pieces of the page that belong to one session (status lines, program output)
@@ -2693,6 +2694,106 @@
     if (S === cur) return;
     S.done = true; renderSessionTabs(); if (msg) toast(msg, 4000);
   }
+  // ---- a big notice in the middle of the screen while a job runs ----
+  // Shows every running job of every session (BLAST, MAFFT, tree builds, and the quick look-ups) with the time it has
+  // run, what it is doing, and Show / Stop buttons. Jobs shorter than a second never show it. When a job ends, its
+  // result shows for a few seconds (big, then small, so it does not cover the results; a click elsewhere closes it).
+  // "Hide" makes it a small button at the bottom right until a new job starts.
+  const JP_AFTER = 1000, JP_DONE_BIG = 4000, JP_DONE_FOR = 12000;   // finished jobs: big for 4 s, then small until 12 s
+  const jp = { shown: new Map(), done: [], min: store.get(APP.name + '-jobpanel', '') === 'small', minKeys: new Set(), sig: '' };
+  const jpCap = (t) => t.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());
+  const jpStatus = (S, id) => {                  // the status line of a session, as text
+    if (!id) return '';
+    if (S === cur) return $(id).textContent.trim();
+    const d = document.createElement('div'); d.innerHTML = (S.ui && S.ui[id]) || ''; return d.textContent.trim();
+  };
+  function activeJobs() {
+    const out = [];
+    for (const S of sessions) {
+      if (alnOwner === S) out.push({ key: `aln:${S.id}:${alnT0}`, S, t0: alnT0, title: 'Aligning with MAFFT', head: 'MAFFT is aligning your sequences', end: 'Alignment', page: 'aln', status: 'alnStatus',
+        detail: typeof S.running.aln === 'string' && S.running.aln.includes('·') ? jpCap(S.running.aln.split('·').pop().trim()) : 'Starting', stop: () => engines.mafft.stop() });
+      if (buildOwner === S) {
+        const r = S.running.tree || {};
+        out.push({ key: `build:${S.id}:${buildT0}`, S, t0: buildT0, title: 'Building the tree', head: 'A tree is being built', end: 'Tree building', page: 'tree', status: 'buildStatus', detail: r.text || 'Starting', pct: r.pct, stop: () => { if (runningEngine) runningEngine.stop(); } });
+      }
+      if (S.blast) {
+        const b = S.blast;
+        out.push({ key: `blast:${S.id}:${b.t0}`, S, t0: b.t0, title: 'BLAST search at EMBL-EBI', head: 'BLAST is running', end: 'BLAST search', page: 'seqs', status: 'fetchStatus',
+          detail: /in the queue/.test(b.text) ? 'Waiting in the queue at EMBL-EBI' : /is running/.test(b.text) ? 'Searching the database at EMBL-EBI' : (b.text || 'Sending the query…').replace(/ · \d[\s\S]*$/, ''),
+          id: b.id, stop: () => { b.stop = true; } });
+      }
+    }
+    for (const [name, t0] of shortT0) out.push({ key: `quick:${name}:${t0}`, S: cur, t0, title: jpCap(name), head: jpCap(name) + '…', detail: 'Usually a few seconds. Sessions can be switched when it ends.', quick: true });
+    return out;
+  }
+  function renderJobPanel() {
+    const now = performance.now(), act = activeJobs().filter((j) => now - j.t0 >= JP_AFTER), keys = new Set(act.map((j) => j.key));
+    for (const [k, j] of jp.shown) if (!keys.has(k)) {        // a job that was on the panel has ended: show how it ended for a while
+      jp.shown.delete(k);
+      if (!j.quick) jp.done.push(Object.assign({}, j, { endAt: now }));
+    }
+    for (const j of act) jp.shown.set(j.key, j);
+    jp.done = jp.done.filter((d) => now - d.endAt < JP_DONE_FOR && sessions.includes(d.S));
+    if (act.some((j) => !jp.minKeys.has(j.key)) && store.get(APP.name + '-jobpanel', '') !== 'small') jp.min = false;   // a new job: big again
+    const panel = $('jobPanel'), pill = $('jobPill');
+    if (!act.length && !jp.done.length) { panel.hidden = pill.hidden = true; jp.sig = ''; return; }
+    const outcome = (d) => { const t = jpStatus(d.S, d.status); return { text: t || 'Finished', bad: /did not|not work|failed|error|stopped|could not|no hits/i.test(t) }; };
+    const many = sessions.length > 1;
+    const rows = act.map((j) => ({ j, done: false })).concat(jp.done.map((d) => ({ j: d, done: true, o: outcome(d) })));
+    const allDone = !act.length, anyBad = rows.some((r) => r.done && r.o.bad);
+    const small = jp.min || (allDone && now - Math.max(...jp.done.map((d) => d.endAt)) > JP_DONE_BIG);
+    const sig = rows.map((r) => r.j.key + (r.done ? ':d' : '')).join('|') + (small ? ':min' : '') + ':' + cur.id + ':' + currentTab() + ':' + sessions.length;
+    if (sig !== jp.sig) {
+      jp.sig = sig;
+      $('jpList').innerHTML = rows.map(({ j, done, o }) => `<div class="jrow${done ? (o.bad ? ' bad' : ' ok') : ''}" data-key="${esc(j.key)}">
+        <div class="jicon">${done ? `<span class="mark">${o.bad ? '!' : '✓'}</span>` : '<span class="spin"></span>'}</div>
+        <div><div class="jt">${esc(j.title)}${many || j.S !== cur ? `<span class="jsess">in “${esc(projOf(j.S).name)}”</span>` : ''}</div>
+          <div class="jd" data-f="d"></div>${j.id ? `<div class="jid">job ${esc(j.id)}</div>` : ''}
+          ${done ? '' : `<div class="jbar"><i data-f="bar"></i></div>`}</div>
+        <div class="jside"><div class="jtime" data-f="t"></div><div class="jbtns">
+          ${j.page && (j.S !== cur || currentTab() !== j.page) ? `<button class="small" data-jp="show">${done && !o.bad ? 'Show result' : 'Show'}</button>` : ''}
+          ${!done && j.stop ? '<button class="small" data-jp="stop">Stop</button>' : ''}</div></div></div>`).join('');
+      $('jpMin').textContent = allDone ? 'Close' : 'Hide';
+      $('jpFoot').hidden = allDone;
+    }
+    for (const { j, done, o } of rows) {           // the parts that change every moment
+      const row = $('jpList').querySelector(`[data-key="${CSS.escape(j.key)}"]`); if (!row) continue;
+      row.querySelector('[data-f=d]').textContent = done ? o.text : j.detail || '';
+      row.querySelector('[data-f=t]').textContent = fmtTime(((done ? j.endAt : now) - j.t0) / 1000).replace(/\.\d/, '');
+      const bar = row.querySelector('[data-f=bar]');
+      if (bar) { const has = j.pct != null && isFinite(j.pct); bar.parentElement.classList.toggle('ind', !has); bar.style.width = has ? Math.max(3, Math.min(100, j.pct)) + '%' : ''; }
+    }
+    const lead = act[0];
+    $('jpTitle').textContent = allDone ? (rows.length === 1 ? `${rows[0].j.end} ${anyBad ? 'ended' : 'finished'}` : 'Jobs finished')
+      : act.length === 1 ? lead.head : `${act.length} jobs are running`;
+    panel.classList.toggle('alldone', allDone); panel.classList.toggle('bad', allDone && anyBad);
+    panel.hidden = small; pill.hidden = !small;
+    pill.classList.toggle('alldone', allDone);
+    $('jpPillText').textContent = allDone ? (rows.length === 1 ? `${rows[0].j.end} ${anyBad ? 'ended' : 'finished'}` : 'Jobs finished') : act.length === 1 ? `${lead.title} · ${fmtTime((now - lead.t0) / 1000).replace(/\.\d/, '')}` : `${act.length} jobs running`;
+  }
+  $('jpList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-jp]'), row = e.target.closest('.jrow'); if (!b || !row) return;
+    const j = jp.shown.get(row.dataset.key) || jp.done.find((d) => d.key === row.dataset.key); if (!j) return;
+    if (b.dataset.jp === 'stop') { j.stop(); b.disabled = true; b.textContent = 'Stopping…'; return; }
+    if (j.S !== cur && !switchSession(j.S)) return;
+    showTab(j.page);
+    if (jp.done.includes(j)) jp.done.splice(jp.done.indexOf(j), 1);
+    jp.sig = ''; renderJobPanel();
+  });
+  $('jpMin').onclick = () => {
+    if ($('jpMin').textContent === 'Close') { jp.done = []; renderJobPanel(); return; }
+    jp.min = true; jp.minKeys = new Set(jp.shown.keys()); jp.sig = ''; renderJobPanel();
+  };
+  $('jobPill').onclick = () => {
+    if ($('jobPill').classList.contains('alldone')) jp.done.forEach((d) => { d.endAt = performance.now(); });   // finished: big again for a moment
+    jp.min = false; jp.sig = ''; renderJobPanel();
+  };
+  document.addEventListener('pointerdown', (e) => {   // a click elsewhere closes a notice that only reports finished jobs
+    if (!jp.done.length || $('jobPanel').hidden || !$('jobPanel').classList.contains('alldone')) return;
+    if (!e.target.closest('#jobPanel, #jobPill')) { jp.done = []; renderJobPanel(); }
+  });
+  setInterval(renderJobPanel, 500);
+
   window.addEventListener('beforeunload', (e) => {
     const unsafe = sessions.some((S) => (S === cur ? dirty && !autosaved : S.dirty && !S.autosaved) && hasContent(projOf(S)));
     if (unsafe || sessions.some(sessionBusy)) { e.preventDefault(); e.returnValue = ''; }

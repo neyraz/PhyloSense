@@ -52,6 +52,16 @@ Each session (one set of sequences with its alignment and trees) has its own **t
 - The programs work on **one job at a time**: one alignment and one tree build at once, across all sessions. While one runs, the *Align* or *Build tree* button of the other sessions is greyed out, and pointing at it tells you which session is using the program. A BLAST search can run in each session.
 - Quick tasks (*Fetch*, *Search*, *Get taxonomy*, *Protein domains*, adding BLAST hits, *Ancestral residues*, reading files) finish within seconds, before you can switch.
 
+### The running-jobs notice
+
+While a job runs for more than a second (BLAST, an alignment, a tree build or one of the quick tasks, in any session), a large notice in the middle of the screen shows it:
+
+- what is running and in which session, what it is doing now (for example *Waiting in the queue at EMBL-EBI* or the current IQ-TREE stage), how long it has run, and a progress bar when the program reports its progress;
+- **Stop** ends that job; **Show** opens its session and page;
+- **Hide** turns the notice into a small button at the bottom right that keeps counting; click it to see the notice again. A new job brings the large notice back.
+
+When a job ends, the notice shows how it ended (a green tick, or an orange mark when it stopped or failed) for a few seconds, then shrinks to the small button and disappears. Click anywhere else to close it at once.
+
 ## Step 1: Add sequences
 
 ### Ways to add sequences

@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome")
     for theme in ["light", "dark"]:
         pg = b.new_page(viewport={"width": 1366, "height": 900}, color_scheme=theme); errs = []
-        pg.add_init_script("try { localStorage.setItem('PhyloSense-sections', JSON.stringify({'*': true})) } catch (e) {}")   # 2.2: every options section in the side panels starts open
+        pg.add_init_script("try { localStorage.setItem('PhyloSense-sections', JSON.stringify({'*': true})); localStorage.setItem('PhyloSense-jobpanel', JSON.stringify('small')) } catch (e) {}")   # 2.2: every options section in the side panels starts open
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
         pg.goto(APP); pg.wait_for_timeout(600)
         pg.click("#btnGuide"); pg.wait_for_timeout(300)

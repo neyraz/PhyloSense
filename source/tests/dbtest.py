@@ -4,7 +4,7 @@ APP = "file:///home/claude/treeapp/dist/PhyloSense.html#seqs"
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome")
     ctx = b.new_context(viewport={"width": 1366, "height": 900})
-    ctx.add_init_script("try { localStorage.setItem('PhyloSense-sections', JSON.stringify({'*': true})) } catch (e) {}")   # 2.2: every options section in the side panels starts open
+    ctx.add_init_script("try { localStorage.setItem('PhyloSense-sections', JSON.stringify({'*': true})); localStorage.setItem('PhyloSense-jobpanel', JSON.stringify('small')) } catch (e) {}")   # 2.2: every options section in the side panels starts open
     pg = ctx.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
     pg.on("console", lambda m: errs.append(m.type + ": " + m.text) if m.type == "error" else None)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4 (1 December 2026)
+
+- A **large notice in the middle of the screen** while BLAST, an alignment, a tree build or another job runs, in any session: what runs and where, what it is doing, the time so far, a progress bar, and **Show** and **Stop** buttons. **Hide** shrinks it to a small button at the bottom right. When a job ends, the notice shows the result for a few seconds.
+
 ## 2.3 (1 December 2026)
 
 **Clade names**

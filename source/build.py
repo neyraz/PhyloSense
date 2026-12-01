@@ -7,7 +7,7 @@ engines (gzip-compressed, base64), the example data and the licences.
 import base64, gzip, pathlib, re, sys
 
 APP_NAME = "PhyloSense"
-APP_VERSION = "2.3"
+APP_VERSION = "2.4"
 APP_TAGLINE = "Align. Analyze. Visualize."
 APP_URL = "https://neyraz.github.io/PhyloSense/"   # the GitHub Pages address (used for "install the app")
 HERE = pathlib.Path(__file__).resolve().parent

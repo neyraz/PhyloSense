@@ -25,7 +25,7 @@ MAFFT alignment · FastTree and IQ-TREE trees · publication figures · nothing 
 - **Colour by taxonomy**: one click looks up the lineage (domain to species) of every sequence at UniProt or NCBI.
 - **Visualise**: rectangular, circular, half-circle and unrooted layouts; curved branches; clade wedges and bands; 24 colour palettes (colour-blind safe, journal styles, chart and slide colours); clade names kept apart; support dots; group rings, bars and heatmaps; an alignment window and **Pfam domain diagrams** beside the tree; **ancestral residues** at a motif on every inner node.
 - **Export** publication figures (SVG, PDF, PNG at 300 or 600 dpi, journal column widths), Newick files, and a methods text with program versions.
-- **Work on several sessions at once**, each in its own tab; an alignment, tree or BLAST search keeps running while you work in another session.
+- **Work on several sessions at once**, each in its own tab; an alignment, tree or BLAST search keeps running while you work in another session, and a large notice shows what is running, for how long, with Stop and Show buttons.
 - **Keep your work**: save a session as a small `.phylosense` file, or as a **double-click `.html` file** that opens PhyloSense with your session on any computer, without installing anything. Recent sessions are also kept automatically in the browser and listed on the Home screen.
 - **Tidy options**: every setting sits in a left panel, grouped in categories that open and close, so the tree keeps the room.
 

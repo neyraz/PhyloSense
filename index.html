@@ -212,6 +212,43 @@
   .menu button { display: block; width: 100%; text-align: left; border: none; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
   .menu .sw { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px 6px; }
   .menu .sw i { width: 18px; height: 18px; border-radius: 4px; cursor: pointer; border: 1px solid rgba(0,0,0,.1); }
+  /* ---- the running-jobs notice ---- */
+  .jobpanel { position: fixed; z-index: 45; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto;
+    background: var(--card); color: var(--ink); border: 2px solid var(--accent); border-radius: 18px; padding: 20px 22px 16px;
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent), 0 24px 60px rgba(0,0,0,.35); animation: jpglow 2.4s ease-in-out infinite; }
+  .jobpanel.alldone { border-color: var(--good); box-shadow: 0 0 0 6px color-mix(in srgb, var(--good) 18%, transparent), 0 24px 60px rgba(0,0,0,.35); animation: none; }
+  .jobpanel.alldone.bad { border-color: var(--warn); box-shadow: 0 0 0 6px color-mix(in srgb, var(--warn) 18%, transparent), 0 24px 60px rgba(0,0,0,.35); }
+  @keyframes jpglow { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 9%, transparent), 0 24px 60px rgba(0,0,0,.35); } }
+  .jp-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .jp-head h2 { flex: 1; margin: 0; font-size: 21px; line-height: 1.25; }
+  .jp-pulse { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); flex: none; animation: jppulse 1.2s ease-in-out infinite; }
+  .jobpanel.alldone .jp-pulse { background: var(--good); animation: none; }
+  .jobpanel.alldone.bad .jp-pulse { background: var(--warn); }
+  @keyframes jppulse { 50% { transform: scale(.55); opacity: .5; } }
+  .jrow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px; border-radius: 12px; background: var(--accent-soft); }
+  .jrow + .jrow { margin-top: 10px; }
+  .jrow.ok { background: var(--good-soft); } .jrow.bad { background: var(--warn-soft); }
+  .jicon { width: 30px; height: 30px; display: grid; place-items: center; }
+  .jicon .spin { display: block; width: 26px; height: 26px; border-width: 3px; color: var(--accent); }
+  .jicon .mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: var(--good); }
+  .jrow.bad .jicon .mark { background: var(--warn); }
+  .jt { font-size: 17px; font-weight: 650; line-height: 1.3; }
+  .jsess { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); margin-top: 1px; }
+  .jd { font-size: 13.5px; color: var(--ink); margin-top: 6px; line-height: 1.4; overflow-wrap: anywhere; }
+  .jid { font-size: 11.5px; color: var(--muted); margin-top: 3px; font-family: Consolas, Menlo, monospace; overflow-wrap: anywhere; }
+  .jbar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 20%, transparent); margin-top: 10px; overflow: hidden; position: relative; }
+  .jbar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .4s; }
+  .jbar.ind i { position: absolute; width: 35%; animation: jpslide 1.4s ease-in-out infinite; }
+  @keyframes jpslide { 0% { left: -35%; } 100% { left: 100%; } }
+  .jside { display: grid; gap: 8px; justify-items: end; }
+  .jtime { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .jbtns { display: flex; gap: 6px; }
+  .jp-foot { margin: 14px 2px 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .jobpill { position: fixed; z-index: 45; right: 18px; bottom: 18px; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 999px;
+    border: 2px solid var(--accent); background: var(--card); color: var(--ink); box-shadow: 0 8px 24px rgba(0,0,0,.25); font-size: 13.5px; cursor: pointer; }
+  .jobpill .spin { display: block; color: var(--accent); }
+  .jobpill.alldone { border-color: var(--good); } .jobpill.alldone .spin { display: none; }
+  .jobpill b { color: var(--accent); }
   #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1f1f1d; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 60; }
   #toast.show { opacity: .95; }
   .rundetails { font: 12px/1.5 ui-monospace, Consolas, monospace; background: var(--soft); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; margin-top: 10px; }
@@ -456,7 +493,7 @@
   <circle cx="17" cy="37" r="2.11" fill="#FFFFFF" stroke="#0B3D91" stroke-width="1.7"/>
   <circle cx="41" cy="38" r="2.11" fill="#FFFFFF" stroke="#2E9BFF" stroke-width="1.7"/>
   <circle cx="48" cy="30" r="2.11" fill="#FFFFFF" stroke="#2E9BFF" stroke-width="1.7"/>
-</svg><span>PhyloSense<small>v2.3</small></span></button>
+</svg><span>PhyloSense<small>v2.4</small></span></button>
     <div class="stabs" id="sessionTabs" role="tablist" aria-label="Open sessions"><input type="text" id="projectName" value="Untitled session" title="Name of this session (used for file names): click to rename" spellcheck="false" size="16"></div>
     <button class="small iconly" id="btnNew" title="New session in a new tab (Alt+N)" aria-label="New session"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
     <div class="grow"></div>
@@ -577,7 +614,7 @@
       <p class="small" id="homeInstallText"></p>
       <button class="primary" id="homeInstallBtn" hidden><svg class="ic" aria-hidden="true"><use href="#i-install"/></svg>Install PhyloSense</button></div>
   </div>
-  <p class="small muted" style="text-align:center;margin:4px 0 18px">PhyloSense 2.3 · Align. Analyze. Visualize. · <button class="link" data-guide="g-how-to-cite">How to cite</button></p>
+  <p class="small muted" style="text-align:center;margin:4px 0 18px">PhyloSense 2.4 · Align. Analyze. Visualize. · <button class="link" data-guide="g-how-to-cite">How to cite</button></p>
 </section>
 
 <!-- ===================== 1. SEQUENCES ===================== -->
@@ -876,7 +913,7 @@
 </section>
 </main>
 <footer class="foot">
-  <span>PhyloSense 2.3 · MAFFT 7.525 · FastTree 2.2.0 · IQ-TREE 3.1.4 · all calculations run on this computer</span>
+  <span>PhyloSense 2.4 · MAFFT 7.525 · FastTree 2.2.0 · IQ-TREE 3.1.4 · all calculations run on this computer</span>
   <button class="link small" id="btnAbout">About &amp; licences</button>
 </footer>
 <dialog id="aboutDlg">
@@ -1034,6 +1071,14 @@
 <li>The programs work on <strong>one job at a time</strong>: one alignment and one tree build at once, across all sessions. While one runs, the <em>Align</em> or <em>Build tree</em> button of the other sessions is greyed out, and pointing at it tells you which session is using the program. A BLAST search can run in each session.</li>
 <li>Quick tasks (<em>Fetch</em>, <em>Search</em>, <em>Get taxonomy</em>, <em>Protein domains</em>, adding BLAST hits, <em>Ancestral residues</em>, reading files) finish within seconds, before you can switch.</li>
 </ul>
+<h3 id="g-the-running-jobs-notice">The running-jobs notice</h3>
+<p>While a job runs for more than a second (BLAST, an alignment, a tree build or one of the quick tasks, in any session), a large notice in the middle of the screen shows it:</p>
+<ul>
+<li>what is running and in which session, what it is doing now (for example <em>Waiting in the queue at EMBL-EBI</em> or the current IQ-TREE stage), how long it has run, and a progress bar when the program reports its progress;</li>
+<li><strong>Stop</strong> ends that job; <strong>Show</strong> opens its session and page;</li>
+<li><strong>Hide</strong> turns the notice into a small button at the bottom right that keeps counting; click it to see the notice again. A new job brings the large notice back.</li>
+</ul>
+<p>When a job ends, the notice shows how it ended (a green tick, or an orange mark when it stopped or failed) for a few seconds, then shrinks to the small button and disappears. Click anywhere else to close it at once.</p>
 <h2 id="g-step-1-add-sequences">Step 1: Add sequences</h2>
 <h3 id="g-ways-to-add-sequences">Ways to add sequences</h3>
 <ul>
@@ -1441,6 +1486,13 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 </dialog>
 
 <div class="menu" id="menu" hidden></div>
+<!-- a big notice in the middle of the screen while BLAST, an alignment, a tree or another long job runs -->
+<section class="jobpanel" id="jobPanel" hidden role="status" aria-live="polite" aria-label="Running jobs">
+  <div class="jp-head"><span class="jp-pulse" aria-hidden="true"></span><h2 id="jpTitle">Working…</h2><button class="small" id="jpMin" title="Make this notice small; it comes back when a new job starts">Hide</button></div>
+  <div id="jpList"></div>
+  <p class="jp-foot" id="jpFoot">You can keep working here or in another session. A spinning circle on a session's tab shows that something runs in it.</p>
+</section>
+<button class="jobpill" id="jobPill" hidden title="Show the running jobs"><span class="spin" aria-hidden="true"></span><span id="jpPillText"></span><b>Show</b></button>
 <div id="toast"></div>
 
 <script type="text/plain" id="src-shared">// ---- shared by the engine Web Workers ----
@@ -2021,7 +2073,7 @@ CTACCACACCCCAGGACTCAGCAGTGATAAATATTAAGCATGAACGAAGTTTGACTAAGCTATACAGGGTTGGTAAATTT
 CCTCCACACCCCAGGACACAGCAGTAATAGAAATTAGTCATAAACGCAGTTTGAACAAGTCATCAAGAGTCGGTAAATTTCGTGCAGCCACCGCGGTCATACGATTGACTCAACTAACAATAAGGTGTAAAAGTGTTTAAAATTAAACATAAGATTAAAGTAGAACTAAACTGAGTCATAGTAAAGCTACGAAAAGCAATTGATACACGATAGCTAAGGTACAAACTGGGATTAGATCCCCACTTGCTTAGCCCTAAACTCAAGTTTAAACAAAACTCACCAGAACTACTAGCAACAGCTTAAAACTCAAAGGACTTGCGGTGCTTACCCCTCTAGAGGAGCCTGTTCTATAATCGATAAACCCCGATACACCTCACCTCTTTTGCCCTGTCTATATACCGCCATCGTCAGCCAACCCTAAGGAACAATAGGCGTAATCATTTCATAAAAACGTTAGGTCAAGGTGTAGCCTATAAGATGGAAAAATGGGCTACATTTTCTAGAACATCGAAAAATCATGAAAGAGTATTGGAGGATTTAGTAGTAAGCCAAGAATAGAGAGCTGACTAACTGGGCAATGAAGCAGCACACACCGCCCGTCACCCTCCTCATCCTAAGAGGAGATAAGTCGTAACAAGGTAAGCATACCGGAAGGTGGCTTGGATCAAATGTAGCTACAAAGCACTCAGCTTACACCTGAAAGATATTTTACAATCATTTGAGCCAACTCTAGCCCAAATAACTTAATCAAATACTAAAACATTCGCCCTAGTATAGGAGATAGAAGAGGAGCCTTGTACTGTGAAGGAAAATATAAAGCACAAAAAAGCCAGGATTTAACCCGTACCTTTTGCATAATGGTTTAGCTAGAACTTATAACAAAGAATTTAATTAAATCCCGAAACTAGATGAGCTACTATCGAGCATGAATCAACCCGTCTATGTTGCAAAATAGTGGGATGACTTTATAGTAGAGGTGAAAAATCAACCGGACCTAGTGATAGCTGGTTAGCCAAAAAGAATTTAGTTCAACAATAAGTTAATTAACCATAACTTATAAGTTATTCATAAGAGGGTCAGCCCTTATGAAAGGAAACAACCTCTAATAGAGATTTATTCTTTTACATAGTAGCCTAAAAGCAGCCATCAAAAAGCGTAAAGCTTAAACTTCTTAATCCCTTCTCTTAACTACCCTAAATAATATTGCTTAATCTATGCCCCATAGATAATGCTAAAATAAGAAACCAATTATTCTGCACTAGCTTAAACGGAGACTAATAATTACAGCATAATCTAAATATTAATAGAATTATTTTAACTGTTAACCCGACACAGGAGTGCATGGAAAGATTAAAAGGAGAAAGGAACTCGGCAAAGGATTTCGCCTGTTTACCAAAAACATCGCCTCTAGCATAAATTAGAGTCCTGCCTGCCCAGTGATTATTAAACGGCCGCGGTATCCGACCGTGCAAAGGTAGATAATCATTGTCTCATTAGAGACTAGTATGAATGGCGACGAAAATCCAACTGTCTCTTACTCCCAATCAGTGAAATTGCCCTCCGTGCAGAGACGGGGATAACACCAAAGACGAGAAGCCCTGTGGAGCTTTAAATTCTTTACACCCAAAAGCTCAATAAGAATTTTGGTTGGGGTGACCTCGGAGTACAACAAAACCTCTGAATGATAACTACAAGTTTAAAGCAAATAGACCCAAATGATCAAAGGACCAAGTTACCCCAGGGTAACAGCGCAACCTATTCAAGAGTTCATATCGACAATAGGGTTTACGACCTCGATGTTGGATCAGGACACCAAATGGTGCAGCCGCTATTAATGGTTCGTTTGTTCAACGATTAAATCCTACGTGATCTGAGTTCAGTAATCCAGGTCGGTTTCTATCTATGTTTCTCCTAGTCGAAAGGACCAGAGAAATCAGGAACTTAAAAGAACTCCAACTAAAATTTCATCTCAATGCGTTACCTTACTTCCTAGACGGT
 >Opossum
 CTTCCACACCCCAGGAGACAGCAGTGATTAAAATTAAGCATAAACGAAGTTTGACTAAGTCATTTAGGGTTGGTCAATTTCGTGCAGCCACCGCGGTCATACGATTAACCCAATTAATAATAAGGCGTAAAGGTGTTTAGTAATACAAATAAAGTTAATAATTAACTAAACTGCGTTCTAGTAAAATAATAAAAAAACACCGATACACGAAAACTAAGACACAAACTGGGATTAGATCCCCACTTGCTTAGTAATAAACTAAAATTTAAACAAAATTCGCCAGAACTACTAGCAATTGCTTAAAACTCAAAGGACTTGCGGTGCCCACCCACCTAGAGGAGCCTGTTCTATAATCGATAAACCCCGATAAACCAGACCTATCTTGCCCAGCCTATATACCGCCATCGTCAGCTAACCTTTAAGAATTATAAGCAAAATCAAAACATAAAAACGTTAGGTCAAGGTGTAGCATATGATAAGGAAGAATGGGCTACATTCTCTAGAGCATCGAATCAATATGAAAAAATGCTGGAGGATTTAGTAGTAAATTAAGAATAGAGAGCTAATTAATTAGGCAATAGGGCGGCACACACCGCCCGTCACCCTCCTCAACCTAAGAGGAGAAAAGTCGTAACACGGTAAGTGTACTGGAAAGTGACTTGGATCAAATGTAGCTGTAAAGCATTTAGTTTACACCTAAAAGATTTTCTAATACCATTTGAACTAACCACAGCCCAAATCAATCAAATATATTTTAAACCATTTTACCTAGTATAGGTGATAGAAAAGGAGCTATGTACCGCAAGGGAAAATATATAGTAATTAAAAGCAAAGATTAACTCTGTACCTTTTGCATAATGATTTAGCCAGTCCACGGAAAAAAGAATTTGCCCGACTCCCGAAATTAAGTGAGCTACTATAAGACATGAACCAACTCATCTATGTAGCAAAATAGTGAGAAGATTTTATAGTAGAAGTGAAAAACCTATCGAACTTAATGATAGCTGGTTATCCAAAAAGAATTTAGTTCAACTTTAAGCTAGCACACAATAACTTAAAAGTTAGTCAAAGAAGGGACAACTTCTTTGACAGTATACAAACTACATTAGAGATAATTAATACCACATCGTTGCTTAAAAGCAGCCATCAAAGAGCGTAAAGCTCAAACCATTTAATACCATAAAACTAAAACCCTAAATACTATTGATGATTCTATGTATTATAGATAATGCTAAAATTAGAATAAGACCGTTCTGCACAAGCCTAAATAACGACTAATAGTTACAAAATAATACATTCATCAACAGCCTTATACAATTTGTTAATCCAACACAGGTGTGCAAGGAAAGATATAAAAGAAAAAGGAACTCGGCAATGAACCCCGCCTGTTTACCAAAAACATCACCTCTAGCATTAATTAGAGCACTGCCTGCCCAGTGAAAATTTAACGGCCGCGGTATCCGACCGTGCAAAGGTAGATAATCACTGTCTCAATAGGGACTTGTATGAATGGCAACGAGGGTTCAACTGTCTCTTTTTCTTAATCAATGAAATTGACCTCCGTGCAGAGGCGGGTATATTAATAAAGACGAGAAGCCCTGTGGAGCTTAAGAATAACTACACCCTAGGGAATAATTATTATTTTGGTTGGGGTGACCTCGGAGAACAAAAAAACCTCCGAATGTAGATAACTAATCCAAGGCAAATTGACCCAAATGATCAACGGAACAAGTTACCCCAGGGTAACAGCGCAACCTATTTAAGAGCCCATATCGAAAATAGGGTTTACGACCTCGATGTTGGATCAGGACACCTAATGGTGCAACCGCTATTAAAGGTTCGTTTGTTCAACGATTAAATCCTACGTGATCTGAGTTCAGAAATCCAGGTCGGTTTCTATCTATATTTCTCCCAGTCGAAAGGACCAGAGAAATAGGGAAATTATCATGCCCTCATAAATAAATATATCTAAAAATTTAAATTTATCCTCTAGATGAC</script>
-<script type="text/plain" id="licences">PhyloSense 2.3 bundles these programs, compiled to WebAssembly:
+<script type="text/plain" id="licences">PhyloSense 2.4 bundles these programs, compiled to WebAssembly:
 
 MAFFT 7.525 (core) - BSD licence:
 ============================================================
@@ -3489,7 +3541,7 @@ Public License instead of this License.</script>
 (() => {
   'use strict';
   const PAGE_SOURCE = document.documentElement.outerHTML;   // this page as it was loaded (copied into double-click session files)
-  const APP = { name: 'PhyloSense', version: '2.3', url: 'https://neyraz.github.io/PhyloSense/' };
+  const APP = { name: 'PhyloSense', version: '2.4', url: 'https://neyraz.github.io/PhyloSense/' };
   const VERSIONS = { mafft: '7.525', iqtree: '3.1.4', fasttree: '2.2.0' };
 
   // ===================== 1. utilities =====================
@@ -4089,7 +4141,7 @@ Public License instead of this License.</script>
     store.set(EMAIL_KEY, email);
     const S = cur, proj = P;
     if (S.blast) return;
-    const db = $('blastDb').value, job = { stop: false }, st = { set textContent(v) { ui.text(S, 'fetchStatus', v); } };
+    const db = $('blastDb').value, job = { stop: false, t0: performance.now(), text: '', id: '' }, st = { set textContent(v) { job.text = v; ui.text(S, 'fetchStatus', v); } };
     const body = new URLSearchParams({ email, program: 'blastp', stype: 'protein', sequence: q.seq, database: db, exp: $('blastExp').value, scores: $('blastMax').value, alignments: $('blastMax').value, title: APP.name });
     const tax = $('blastTax').value.trim().replace(/\s+/g, '');
     if (tax) { if (!/^\d+(,\d+)*$/.test(tax)) { toast('The taxon filter needs NCBI taxon ID numbers, for example 2 for Bacteria.'); return; } body.set('taxids', tax); }
@@ -4100,6 +4152,7 @@ Public License instead of this License.</script>
       const r = await fetch(EBI_BLAST + '/run', { method: 'POST', body });
       const id = (await r.text()).trim();
       if (!r.ok) throw new Error((id.match(/<description>([\s\S]*?)<\/description>/) || [, id.slice(0, 200)])[1].trim());
+      job.id = id;
       let status = 'QUEUED';
       while (!job.stop) {
         st.textContent = `BLAST ${status === 'QUEUED' ? 'is waiting in the queue' : 'is running'} at EMBL-EBI · ${tick()} (job ${id})`;
@@ -4348,7 +4401,7 @@ Public License instead of this License.</script>
   let alnTimer = null;
   function alnBusy(S, on, t0) {                  // S: the session that is being aligned
     clearInterval(alnTimer);
-    alnOwner = on ? S : null; jobButtons(); renderSessionTabs();
+    alnOwner = on ? S : null; if (on) alnT0 = t0; jobButtons(); renderSessionTabs();
     if (on) { const tick = () => ui.html(S, 'alnStatus', pill('', 'Aligning… ' + fmtTime((performance.now() - t0) / 1000))); tick(); alnTimer = setInterval(tick, 300); }
     else ui.text(S, 'alnProgress', '');
   }
@@ -4753,7 +4806,7 @@ Public License instead of this License.</script>
   let buildTimer = null;
   function buildBusy(S, on, t0) {                // S: the session the tree is built for
     clearInterval(buildTimer);
-    buildOwner = on ? S : null; jobButtons(); renderSessionTabs();
+    buildOwner = on ? S : null; if (on) buildT0 = t0; jobButtons(); renderSessionTabs();
     if (on) { const tick = () => ui.html(S, 'buildStatus', pill('', 'Running… ' + fmtTime((performance.now() - t0) / 1000))); tick(); buildTimer = setInterval(tick, 300); }
     else { ui.text(S, 'buildProgress', ''); S.running.tree = null; if (S === cur) { updateTabs(); renderRuns(); } }
   }
@@ -6045,8 +6098,8 @@ Public License instead of this License.</script>
   // The page shows one session at a time. Switching keeps everything of the others in memory, and an alignment, tree or
   // BLAST search that is running carries on in its own session; quick look-ups (taxonomy, domains…) finish first.
   const sessions = [];
-  let cur = null, sessionSeq = 0, alnOwner = null, buildOwner = null;
-  const shortJobs = new Set();
+  let cur = null, sessionSeq = 0, alnOwner = null, buildOwner = null, alnT0 = 0, buildT0 = 0;
+  const shortJobs = new Set(), shortT0 = new Map();
   const hasContent = (p) => !!(p && (p.seqs.length || p.runs.length));
   const projOf = (S) => (S === cur ? P : S.P);
   const sessionBusy = (S) => !!(S.running.aln || S.running.tree || S.blast || alnOwner === S || buildOwner === S);
@@ -6055,7 +6108,7 @@ Public License instead of this License.</script>
       running: { aln: null, tree: null }, ui: null, tab: null, hitsState: null, blast: null, done: false, fileName: null }, info);
   }
   function quick(name, fn) {                     // a short job: the session cannot be switched until it ends
-    return async (...args) => { shortJobs.add(name); try { return await fn(...args); } finally { shortJobs.delete(name); } };
+    return async (...args) => { shortJobs.add(name); shortT0.set(name, performance.now()); try { return await fn(...args); } finally { shortJobs.delete(name); shortT0.delete(name); } };
   }
   const currentTab = () => ['home', 'seqs', 'aln', 'tree'].find((t) => !$('tab-' + t).hidden) || 'seqs';
   // pieces of the page that belong to one session (status lines, program output)
@@ -6177,6 +6230,106 @@ Public License instead of this License.</script>
     if (S === cur) return;
     S.done = true; renderSessionTabs(); if (msg) toast(msg, 4000);
   }
+  // ---- a big notice in the middle of the screen while a job runs ----
+  // Shows every running job of every session (BLAST, MAFFT, tree builds, and the quick look-ups) with the time it has
+  // run, what it is doing, and Show / Stop buttons. Jobs shorter than a second never show it. When a job ends, its
+  // result shows for a few seconds (big, then small, so it does not cover the results; a click elsewhere closes it).
+  // "Hide" makes it a small button at the bottom right until a new job starts.
+  const JP_AFTER = 1000, JP_DONE_BIG = 4000, JP_DONE_FOR = 12000;   // finished jobs: big for 4 s, then small until 12 s
+  const jp = { shown: new Map(), done: [], min: store.get(APP.name + '-jobpanel', '') === 'small', minKeys: new Set(), sig: '' };
+  const jpCap = (t) => t.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());
+  const jpStatus = (S, id) => {                  // the status line of a session, as text
+    if (!id) return '';
+    if (S === cur) return $(id).textContent.trim();
+    const d = document.createElement('div'); d.innerHTML = (S.ui && S.ui[id]) || ''; return d.textContent.trim();
+  };
+  function activeJobs() {
+    const out = [];
+    for (const S of sessions) {
+      if (alnOwner === S) out.push({ key: `aln:${S.id}:${alnT0}`, S, t0: alnT0, title: 'Aligning with MAFFT', head: 'MAFFT is aligning your sequences', end: 'Alignment', page: 'aln', status: 'alnStatus',
+        detail: typeof S.running.aln === 'string' && S.running.aln.includes('·') ? jpCap(S.running.aln.split('·').pop().trim()) : 'Starting', stop: () => engines.mafft.stop() });
+      if (buildOwner === S) {
+        const r = S.running.tree || {};
+        out.push({ key: `build:${S.id}:${buildT0}`, S, t0: buildT0, title: 'Building the tree', head: 'A tree is being built', end: 'Tree building', page: 'tree', status: 'buildStatus', detail: r.text || 'Starting', pct: r.pct, stop: () => { if (runningEngine) runningEngine.stop(); } });
+      }
+      if (S.blast) {
+        const b = S.blast;
+        out.push({ key: `blast:${S.id}:${b.t0}`, S, t0: b.t0, title: 'BLAST search at EMBL-EBI', head: 'BLAST is running', end: 'BLAST search', page: 'seqs', status: 'fetchStatus',
+          detail: /in the queue/.test(b.text) ? 'Waiting in the queue at EMBL-EBI' : /is running/.test(b.text) ? 'Searching the database at EMBL-EBI' : (b.text || 'Sending the query…').replace(/ · \d[\s\S]*$/, ''),
+          id: b.id, stop: () => { b.stop = true; } });
+      }
+    }
+    for (const [name, t0] of shortT0) out.push({ key: `quick:${name}:${t0}`, S: cur, t0, title: jpCap(name), head: jpCap(name) + '…', detail: 'Usually a few seconds. Sessions can be switched when it ends.', quick: true });
+    return out;
+  }
+  function renderJobPanel() {
+    const now = performance.now(), act = activeJobs().filter((j) => now - j.t0 >= JP_AFTER), keys = new Set(act.map((j) => j.key));
+    for (const [k, j] of jp.shown) if (!keys.has(k)) {        // a job that was on the panel has ended: show how it ended for a while
+      jp.shown.delete(k);
+      if (!j.quick) jp.done.push(Object.assign({}, j, { endAt: now }));
+    }
+    for (const j of act) jp.shown.set(j.key, j);
+    jp.done = jp.done.filter((d) => now - d.endAt < JP_DONE_FOR && sessions.includes(d.S));
+    if (act.some((j) => !jp.minKeys.has(j.key)) && store.get(APP.name + '-jobpanel', '') !== 'small') jp.min = false;   // a new job: big again
+    const panel = $('jobPanel'), pill = $('jobPill');
+    if (!act.length && !jp.done.length) { panel.hidden = pill.hidden = true; jp.sig = ''; return; }
+    const outcome = (d) => { const t = jpStatus(d.S, d.status); return { text: t || 'Finished', bad: /did not|not work|failed|error|stopped|could not|no hits/i.test(t) }; };
+    const many = sessions.length > 1;
+    const rows = act.map((j) => ({ j, done: false })).concat(jp.done.map((d) => ({ j: d, done: true, o: outcome(d) })));
+    const allDone = !act.length, anyBad = rows.some((r) => r.done && r.o.bad);
+    const small = jp.min || (allDone && now - Math.max(...jp.done.map((d) => d.endAt)) > JP_DONE_BIG);
+    const sig = rows.map((r) => r.j.key + (r.done ? ':d' : '')).join('|') + (small ? ':min' : '') + ':' + cur.id + ':' + currentTab() + ':' + sessions.length;
+    if (sig !== jp.sig) {
+      jp.sig = sig;
+      $('jpList').innerHTML = rows.map(({ j, done, o }) => `<div class="jrow${done ? (o.bad ? ' bad' : ' ok') : ''}" data-key="${esc(j.key)}">
+        <div class="jicon">${done ? `<span class="mark">${o.bad ? '!' : '✓'}</span>` : '<span class="spin"></span>'}</div>
+        <div><div class="jt">${esc(j.title)}${many || j.S !== cur ? `<span class="jsess">in “${esc(projOf(j.S).name)}”</span>` : ''}</div>
+          <div class="jd" data-f="d"></div>${j.id ? `<div class="jid">job ${esc(j.id)}</div>` : ''}
+          ${done ? '' : `<div class="jbar"><i data-f="bar"></i></div>`}</div>
+        <div class="jside"><div class="jtime" data-f="t"></div><div class="jbtns">
+          ${j.page && (j.S !== cur || currentTab() !== j.page) ? `<button class="small" data-jp="show">${done && !o.bad ? 'Show result' : 'Show'}</button>` : ''}
+          ${!done && j.stop ? '<button class="small" data-jp="stop">Stop</button>' : ''}</div></div></div>`).join('');
+      $('jpMin').textContent = allDone ? 'Close' : 'Hide';
+      $('jpFoot').hidden = allDone;
+    }
+    for (const { j, done, o } of rows) {           // the parts that change every moment
+      const row = $('jpList').querySelector(`[data-key="${CSS.escape(j.key)}"]`); if (!row) continue;
+      row.querySelector('[data-f=d]').textContent = done ? o.text : j.detail || '';
+      row.querySelector('[data-f=t]').textContent = fmtTime(((done ? j.endAt : now) - j.t0) / 1000).replace(/\.\d/, '');
+      const bar = row.querySelector('[data-f=bar]');
+      if (bar) { const has = j.pct != null && isFinite(j.pct); bar.parentElement.classList.toggle('ind', !has); bar.style.width = has ? Math.max(3, Math.min(100, j.pct)) + '%' : ''; }
+    }
+    const lead = act[0];
+    $('jpTitle').textContent = allDone ? (rows.length === 1 ? `${rows[0].j.end} ${anyBad ? 'ended' : 'finished'}` : 'Jobs finished')
+      : act.length === 1 ? lead.head : `${act.length} jobs are running`;
+    panel.classList.toggle('alldone', allDone); panel.classList.toggle('bad', allDone && anyBad);
+    panel.hidden = small; pill.hidden = !small;
+    pill.classList.toggle('alldone', allDone);
+    $('jpPillText').textContent = allDone ? (rows.length === 1 ? `${rows[0].j.end} ${anyBad ? 'ended' : 'finished'}` : 'Jobs finished') : act.length === 1 ? `${lead.title} · ${fmtTime((now - lead.t0) / 1000).replace(/\.\d/, '')}` : `${act.length} jobs running`;
+  }
+  $('jpList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-jp]'), row = e.target.closest('.jrow'); if (!b || !row) return;
+    const j = jp.shown.get(row.dataset.key) || jp.done.find((d) => d.key === row.dataset.key); if (!j) return;
+    if (b.dataset.jp === 'stop') { j.stop(); b.disabled = true; b.textContent = 'Stopping…'; return; }
+    if (j.S !== cur && !switchSession(j.S)) return;
+    showTab(j.page);
+    if (jp.done.includes(j)) jp.done.splice(jp.done.indexOf(j), 1);
+    jp.sig = ''; renderJobPanel();
+  });
+  $('jpMin').onclick = () => {
+    if ($('jpMin').textContent === 'Close') { jp.done = []; renderJobPanel(); return; }
+    jp.min = true; jp.minKeys = new Set(jp.shown.keys()); jp.sig = ''; renderJobPanel();
+  };
+  $('jobPill').onclick = () => {
+    if ($('jobPill').classList.contains('alldone')) jp.done.forEach((d) => { d.endAt = performance.now(); });   // finished: big again for a moment
+    jp.min = false; jp.sig = ''; renderJobPanel();
+  };
+  document.addEventListener('pointerdown', (e) => {   // a click elsewhere closes a notice that only reports finished jobs
+    if (!jp.done.length || $('jobPanel').hidden || !$('jobPanel').classList.contains('alldone')) return;
+    if (!e.target.closest('#jobPanel, #jobPill')) { jp.done = []; renderJobPanel(); }
+  });
+  setInterval(renderJobPanel, 500);
+
   window.addEventListener('beforeunload', (e) => {
     const unsafe = sessions.some((S) => (S === cur ? dirty && !autosaved : S.dirty && !S.autosaved) && hasContent(projOf(S)));
     if (unsafe || sessions.some(sessionBusy)) { e.preventDefault(); e.returnValue = ''; }

@@ -1,4 +1,4 @@
-# PhyloSense 2.3 (source) — Align. Analyze. Visualize.
+# PhyloSense 2.4 (source) — Align. Analyze. Visualize.
 
 PhyloSense builds phylogenetic trees from protein, DNA or protein-coding DNA
 sequences. Alignment, trimming, tree building and drawing all run inside the
@@ -10,6 +10,12 @@ search with to EMBL-EBI; *Protein domains* sends only checksums of the proteins 
 Earlier versions were called Cladex. What changed is in `CHANGELOG.md` of the
 GitHub kit; how to use every option is in `docs/GUIDE.md` (also built into the app
 as the **Guide** button).
+
+## New in 2.4
+
+- A **large notice in the middle of the screen** while BLAST, an alignment, a
+  tree build or another job runs (any session), with the time so far, what it is
+  doing, and Show, Stop and Hide buttons.
 
 ## New in 2.3
 

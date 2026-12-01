@@ -82,6 +82,14 @@
 <li>The programs work on <strong>one job at a time</strong>: one alignment and one tree build at once, across all sessions. While one runs, the <em>Align</em> or <em>Build tree</em> button of the other sessions is greyed out, and pointing at it tells you which session is using the program. A BLAST search can run in each session.</li>
 <li>Quick tasks (<em>Fetch</em>, <em>Search</em>, <em>Get taxonomy</em>, <em>Protein domains</em>, adding BLAST hits, <em>Ancestral residues</em>, reading files) finish within seconds, before you can switch.</li>
 </ul>
+<h3 id="g-the-running-jobs-notice">The running-jobs notice</h3>
+<p>While a job runs for more than a second (BLAST, an alignment, a tree build or one of the quick tasks, in any session), a large notice in the middle of the screen shows it:</p>
+<ul>
+<li>what is running and in which session, what it is doing now (for example <em>Waiting in the queue at EMBL-EBI</em> or the current IQ-TREE stage), how long it has run, and a progress bar when the program reports its progress;</li>
+<li><strong>Stop</strong> ends that job; <strong>Show</strong> opens its session and page;</li>
+<li><strong>Hide</strong> turns the notice into a small button at the bottom right that keeps counting; click it to see the notice again. A new job brings the large notice back.</li>
+</ul>
+<p>When a job ends, the notice shows how it ended (a green tick, or an orange mark when it stopped or failed) for a few seconds, then shrinks to the small button and disappears. Click anywhere else to close it at once.</p>
 <h2 id="g-step-1-add-sequences">Step 1: Add sequences</h2>
 <h3 id="g-ways-to-add-sequences">Ways to add sequences</h3>
 <ul>

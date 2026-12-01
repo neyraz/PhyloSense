@@ -39,7 +39,7 @@ which = sys.argv[1].split(",") if len(sys.argv) > 1 else ["dna", "coding", "fetc
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path="/usr/bin/google-chrome")
     ctx = browser.new_context(viewport={"width": 1366, "height": 900}, accept_downloads=True)
-    ctx.add_init_script("try { localStorage.setItem('PhyloSense-sections', JSON.stringify({'*': true})) } catch (e) {}")   # 2.2: every options section in the side panels starts open
+    ctx.add_init_script("try { localStorage.setItem('PhyloSense-sections', JSON.stringify({'*': true})); localStorage.setItem('PhyloSense-jobpanel', JSON.stringify('small')) } catch (e) {}")   # 2.2: every options section in the side panels starts open
     errors = []
 
     if "dna" in which:
