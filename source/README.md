@@ -1,14 +1,37 @@
-# PhyloSense 2.0 (source) — Align. Analyze. Visualize.
+# PhyloSense 2.2 (source) — Align. Analyze. Visualize.
 
 PhyloSense builds phylogenetic trees from protein, DNA or protein-coding DNA
 sequences. Alignment, trimming, tree building and drawing all run inside the
 browser on your own computer: nothing to install, no server, and your sequences
-are not uploaded. (Only *Search*, *Fetch* and *Get taxonomy* use the internet,
-sending search words, accession numbers or organism names to UniProt or NCBI.)
+are not uploaded. (*Search*, *Fetch* and *Get taxonomy* send search words, accession
+numbers or organism names to UniProt or NCBI; *BLAST* sends the one protein you
+search with to EMBL-EBI; *Protein domains* sends only checksums of the proteins to UniProt.)
 
 Earlier versions were called Cladex. What changed is in `CHANGELOG.md` of the
 GitHub kit; how to use every option is in `docs/GUIDE.md` (also built into the app
 as the **Guide** button).
+
+## New in 2.2
+
+- Every option of a step sits in a **left panel**, grouped in categories that
+  open and close; the panel scrolls on its own and folds into a strip of icons.
+- **Several sessions at once**, one tab each; an alignment, tree build or BLAST
+  search keeps running while another session is shown.
+- **Save** makes a small `.phylosense` file or a **double-click `.html` file**
+  (PhyloSense with the session inside, about 4 MB) that opens on any computer.
+- One logo everywhere (header, browser tab, app icons).
+
+## New in 2.1
+
+- A **Home screen** (click the logo to return to it without losing anything),
+  sessions in PhyloSense's own **`.phylosense`** format (Save, Save as, Open,
+  Ctrl+S / Ctrl+O), **autosave** with a list of recent sessions, an **Install**
+  button and file handling when installed, and a one-click light/dark switch.
+- **BLAST** one protein at EMBL-EBI and pick the hits by identity, coverage and species.
+- **Open tree files** (Newick, Nexus) made by other programs.
+- **Protein domain diagrams** (Pfam, looked up in UniParc by checksum) beside the tree.
+- **Ancestral residues** at a motif or chosen positions on every inner node (IQ-TREE).
+- **Searches side by side**: several IQ-TREE searches at once, one per processor core.
 
 ## New in 2.0
 
@@ -47,8 +70,14 @@ on a website.
    "Load table to colour tips" takes a CSV or tab-separated table with a header
    row: first column the sequence name (or an accession that appears in it),
    other columns groups such as class or organism group.
-5. **Save project** puts everything (sequences, alignment, all trees, colours)
-   into one `.treeproject.json` file; **Open project** brings it back.
+5. **Save** puts everything (sequences, alignment, all trees, colours, domains,
+   ancestral residues) into one compressed `.phylosense` session file, or into a
+   double-click `.html` file that holds the app as well; **Open…** brings either
+   back in a new tab (and also reads older `.json` projects). A copy of every open
+   session is also kept automatically in the browser and listed under *Recent
+   sessions* on the Home screen.
+6. **Sessions**: **+** opens another session in a new tab; long jobs keep running
+   in their own session while you work in another one.
 
 ## What is in this folder
 
@@ -63,7 +92,7 @@ on a website.
 | `src/guide.html` | The in-app guide, made from `docs/GUIDE.md` by `tools/make_guide.py` |
 | `docs/GUIDE.md` | The guide (edit this one) |
 | `engines/` | MAFFT, FastTree and IQ-TREE compiled to WebAssembly |
-| `examples/` | The two example data sets offered on the Sequences page |
+| `examples/` | The two example data sets offered on the Sequences page, and the small tree drawn on the Home screen |
 | `licences/` | Licence texts |
 | `engine-builds/` | How the three programs were compiled (scripts and the IQ-TREE patch) |
 | `tests/` | Automatic tests used during development |
@@ -86,6 +115,13 @@ No Python on your computer? Small changes can also be made directly in
 numbers are the compressed programs: leave those alone. Changes made this way
 are lost if you later rebuild from `src/`.
 
+How the double-click session files work: when the page starts, the app keeps a
+copy of its own HTML (`PAGE_SOURCE` at the top of `src/app.js`). Saving as `.html`
+writes that copy with the session added at the end, as a
+`<script type="application/x-phylosense-session" id="psSession">` element holding
+the compressed session in base64. When such a file opens, the app finds that
+element and opens the session.
+
 ## Rename the app
 
 Change `APP_NAME`, `APP_VERSION` and `APP_TAGLINE` at the top of `build.py` and rebuild;
@@ -107,7 +143,7 @@ others can rebuild the programs. MAFFT (BSD licence) only requires that its
 copyright notice stays included, which it does. This is a summary, not legal
 advice.
 
-## Test results (2-core cloud computer, Chrome, 30 Nov 2026)
+## Test results (2-core cloud computer, Chrome, 30 Nov – 1 Dec 2026)
 
 | Data | Step | Time |
 |---|---|---|
@@ -119,14 +155,26 @@ advice.
 | 300 proteins | MAFFT auto → FFT-NS-i | 32 s |
 | | Neighbor-Joining | 0.3 s |
 | | FastTree | 25 s |
+| 14 PBPs, 799 columns | IQ-TREE, model selection among 4 matrices, no bootstrap | 53 s |
+| | IQ-TREE LG+G4, no bootstrap: one search | 40 s |
+| | IQ-TREE LG+G4, 2 searches side by side (2 cores) | 43 s |
+| 34 PBPs, FastTree tree | Ancestral residues at SxxK (4 positions, 32 inner nodes) | 3 s |
+| | Protein domains (UniParc, 34 of 34 found) | 2 s |
 
 Times on your own computer will differ.
+
+## About processor cores
+
+In the browser, one IQ-TREE search runs on one processor core: IQ-TREE's own
+multithreading needs shared-memory threads, which browsers allow only on web
+servers that send special security headers (GitHub Pages and files opened from
+disk cannot). *Searches side by side* therefore runs several complete IQ-TREE
+searches in separate background workers, after one ModelFinder run, and keeps the
+tree with the best log-likelihood. Splitting ModelFinder itself between workers was
+tried and left out: IQ-TREE's model search builds on its own earlier results, so a
+split run tested a different set of models and could pick a different (worse) model.
 
 ## Not in this version yet
 
 - Genome mode (trees from many genes or whole genomes)
-- Finding homologs by BLAST from inside the app
 - "Tree doctor": warnings about very long branches, low support, unstable sequences
-- Protein domain diagrams next to the tree
-- Using several processor cores
-- Autosave

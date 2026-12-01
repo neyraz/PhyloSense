@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__APP_NAME__ – Align. Analyze. Visualize.</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"%3E  %3Cdefs%3E%3ClinearGradient id="pbg" x1="0" y1="0" x2="0" y2="1"%3E%3Cstop offset="0" stop-color="#FFFFFF"/%3E%3Cstop offset="1" stop-color="#E6F2FF"/%3E%3C/linearGradient%3E%3C/defs%3E  %3Crect x="1" y="1" width="62" height="62" rx="14" fill="url(#pbg)" stroke="#CFE3FA" stroke-width="1.2"/%3E  %3Cpath d="M32 55V41.5H18.5Q14 41.5 14 37V21" fill="none" stroke="#0B3D91" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/%3E  %3Cpath d="M32 41.5H45.5Q50 41.5 50 37V21M32 41.5V14" fill="none" stroke="#2E9BFF" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/%3E  %3Ccircle cx="14" cy="19" r="6.4" fill="#19A7CE" stroke="#0B3D91" stroke-width="3.2"/%3E  %3Ccircle cx="32" cy="12.5" r="6.4" fill="#FFD166" stroke="#2E9BFF" stroke-width="3.2"/%3E  %3Ccircle cx="50" cy="19" r="6.4" fill="#FF7AB6" stroke="#2E9BFF" stroke-width="3.2"/%3E  %3Ccircle cx="32" cy="55" r="5" fill="#0B3D91"/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="__FAVICON_URI__">
 <meta name="theme-color" content="#0B3D91">
 <meta name="description" content="__APP_NAME__ builds phylogenetic trees from DNA and protein sequences in your browser: MAFFT alignment, FastTree and IQ-TREE, publication figures.">
 <script>try{var t=JSON.parse(localStorage.getItem('__APP_NAME__-theme')||'"auto"');document.documentElement.dataset.theme=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}catch(e){}</script>
@@ -34,17 +34,37 @@
   label input[type=checkbox] { vertical-align: -2px; }
   /* top bar + tabs */
   .topbar { position: sticky; top: 0; z-index: 20; background: var(--topbar); border-bottom: 1px solid var(--line); }
-  .topbar .in { max-width: 1280px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .topbar .in { max-width: 1680px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .brand { font-weight: 700; font-size: 18px; letter-spacing: .2px; }
   .brand small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
-  #projectName { width: 220px; border-color: transparent; font-weight: 600; }
-  #projectName:hover, #projectName:focus { border-color: var(--line); }
+  /* session tabs: several sessions open at once */
+  .stabs { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: thin; padding: 2px 0; }
+  @media (min-width: 1000px) {                 /* one header row: the tab strip gives way and scrolls when there are many sessions */
+    .topbar .in { flex-wrap: nowrap; } .topbar .in > * { flex-shrink: 0; } .topbar .in > .stabs { flex-shrink: 1; min-width: 110px; }
+  }
+  @media (min-width: 1000px) and (max-width: 1199px) { .topbar .engines { display: none; } }
+  .stabs.fl { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }   /* more tabs to the left */
+  .stabs.fr { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+  .stabs.fl.fr { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+  .stab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--soft); color: var(--muted); cursor: pointer; flex: none; max-width: 230px; user-select: none; }
+  .stab:hover { background: var(--hover); color: var(--ink); }
+  .stab.on { background: var(--card); color: var(--ink); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); cursor: default; }
+  .stab .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 13px; }
+  .stab .x { border: none; background: none; padding: 2px 6px; color: var(--muted); font-size: 13px; line-height: 1; border-radius: 6px; }
+  .stab .x:hover { background: var(--hover); color: var(--ink); }
+  .stab .udot, .stab .ddot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .stab .udot { background: #E69F00; } .stab .ddot { background: var(--good); }
+  .stab .spin { display: block; width: 12px; height: 12px; color: var(--accent); }
+  #projectName { border: none; background: transparent; padding: 3px 2px; font-weight: 600; font-size: 13px; color: var(--ink); min-width: 6ch; max-width: 22ch; field-sizing: content; border-radius: 5px; }
+  #projectName:hover { background: var(--hover); } #projectName:focus { outline: 2px solid var(--accent); outline-offset: 0; background: var(--field); }
+  .menu .sub { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; margin-top: 1px; white-space: normal; }
+  .menu button b { font-weight: 600; }
   .grow { flex: 1; }
   .engines { display: flex; gap: 6px; flex-wrap: wrap; }
   .eng { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); }
   .eng.ok { background: var(--good-soft); color: var(--good); } .eng.busy { background: var(--accent-soft); color: var(--accent); } .eng.err { background: var(--bad-soft); color: var(--bad); }
   /* step progress bar */
-  .steps { max-width: 1280px; margin: 0 auto; padding: 2px 20px 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .steps { max-width: 1680px; margin: 0 auto; padding: 2px 20px 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .step { display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 7px 12px; position: relative; overflow: hidden; color: var(--ink); transition: border-color .2s, background .2s; }
   .step:hover { background: var(--hover); }
   .step.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -64,7 +84,8 @@
   .sbar i { display: block; height: 100%; width: var(--p, 30%); background: var(--accent); transition: width .5s; }
   .step.run.indet .sbar i { width: 30%; animation: indet 1.4s ease-in-out infinite; }
   @keyframes indet { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
-  main { max-width: 1280px; margin: 0 auto; padding: 18px 20px 60px; }
+  main { max-width: 1680px; margin: 0 auto; padding: 16px 20px 60px; }
+  #tab-home { max-width: 1280px; margin: 0 auto; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
   .card h2 { font-size: 16px; margin: 0 0 12px; }
   .card h3 { font-size: 14px; margin: 0 0 8px; }
@@ -121,8 +142,32 @@
   .seg button { border: none; border-radius: 0; padding: 4px 10px; font-size: 13px; }
   .seg button .ic { margin: 0; }
   .seg button.on { background: var(--accent); color: var(--on-accent); }
-  #treeBox { overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--paper, #fff); min-height: 200px; max-height: 78vh; }
+  #treeBox { overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--paper, #fff); min-height: 360px; max-height: max(420px, calc(100vh - var(--hdr, 130px) - 150px)); }
   #treeBox svg { display: block; margin: 0 auto; }
+  button.brand { border: none; background: none; padding: 2px 6px 2px 2px; margin-left: -2px; cursor: pointer; color: var(--ink); border-radius: 10px; font: inherit; font-weight: 700; font-size: 18px; }
+  button.brand:hover { background: var(--soft); }
+  .savegrp button { padding: 3px 9px; }
+  #btnSave.dirty::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #E69F00; margin-left: 6px; vertical-align: middle; }
+  .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: center; padding: 26px 30px; }
+  .hero-lockup .lk { height: 84px; }
+  .hero-lead { font-size: 21px; font-weight: 600; margin: 14px 0 6px; line-height: 1.35; }
+  .hero-sub { color: var(--muted); margin: 0 0 16px; line-height: 1.55; max-width: 62ch; }
+  .hero-actions { gap: 8px; }
+  .hero-art svg { width: 100%; height: auto; display: block; }
+  .steps3 { margin-bottom: 14px; }
+  .stepc { position: relative; padding-top: 16px; }
+  .stepc p { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0; }
+  .stepc h3 { margin: 6px 0 6px; }
+  .stepn { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 700; }
+  .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .feat { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: var(--card); }
+  .feat .ic { width: 22px; height: 22px; color: var(--accent); }
+  .feat span { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .recent { display: grid; gap: 6px; margin-top: 10px; }
+  .ritem { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .ritem .cur { font-size: 11px; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0 6px; margin-left: 6px; }
+  @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } .features { grid-template-columns: 1fr 1fr; } .grid2 { grid-template-columns: 1fr; } }
   dialog.guide { width: min(1100px, 94vw); height: min(88vh, 920px); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); overflow: hidden; }
   dialog.guide::backdrop { background: rgba(0, 0, 0, .35); }
   .ghead { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); height: 54px; box-sizing: border-box; }
@@ -170,7 +215,7 @@
   #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1f1f1d; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 60; }
   #toast.show { opacity: .95; }
   .rundetails { font: 12px/1.5 ui-monospace, Consolas, monospace; background: var(--soft); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; margin-top: 10px; }
-  .foot { max-width: 1240px; margin: 4px auto 28px; padding: 0 20px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .foot { max-width: 1640px; margin: 4px auto 28px; padding: 0 20px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
   #aboutDlg { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; width: min(820px, 92vw); max-height: 84vh; background: var(--card); color: var(--ink); }
   #aboutDlg::backdrop { background: rgba(0,0,0,.25); }
   #aboutText { font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; background: var(--soft); border-radius: 8px; padding: 10px 12px; max-height: 64vh; overflow: auto; margin: 10px 0 0; }
@@ -265,6 +310,78 @@
   .figprev svg { background: #fff; box-shadow: var(--shadow); max-width: 100%; height: auto; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
   @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } .live, .figgrid { grid-template-columns: 1fr; } }
+  /* workspace: the options in categories on the left, your data on the right */
+  .ws { display: grid; grid-template-columns: var(--side-w, 316px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .ws.collapsed { --side-w: 54px; }
+  .side { position: sticky; top: calc(var(--hdr, 130px) + 12px); max-height: calc(100vh - var(--hdr, 130px) - 24px); display: flex; flex-direction: column; min-width: 0;
+          background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .side-top { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--line); flex: none; }
+  .side-title { flex: 1; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; }
+  .side-tog { border: none; background: none; padding: 6px 8px; color: var(--muted); }
+  .side-tog .ic { margin: 0; transition: transform .2s; }
+  .side-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  details.sect { border-bottom: 1px solid var(--rowline); }
+  details.sect > summary { list-style: none; display: flex; align-items: center; gap: 9px; padding: 11px 14px; margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink); user-select: none; }
+  details.sect > summary::-webkit-details-marker { display: none; }
+  details.sect > summary::after { content: ""; margin-left: auto; flex: none; width: 6px; height: 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; }
+  details.sect[open] > summary::after { transform: translateY(-2px) rotate(45deg); }
+  details.sect > summary:hover { background: var(--hover); }
+  details.sect > summary .ic { width: 17px; height: 17px; margin: 0; color: var(--accent); }
+  .sbody { padding: 2px 14px 14px; display: grid; gap: 9px; min-width: 0; }
+  .sbody0 { display: grid; gap: 9px; min-width: 0; }
+  .sbody > button, .sbody0 > button, .sbody > .link { justify-self: start; }
+  .fld { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: center; }
+  .fld1 { display: grid; gap: 4px; }
+  .fld > .k, .fld1 > .k { font-size: 12.5px; color: var(--muted); line-height: 1.25; }
+  .side select, .side input[type=text], .side input[type=number], .side input[type=search], .side input[type=email] { width: 100%; min-width: 0; }
+  .side input[type=range] { width: 100%; margin: 0; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .btnrow.nowrap { flex-wrap: nowrap; } .btnrow.nowrap > input, .btnrow.nowrap > select { flex: 1; min-width: 0; }
+  label.chk { display: flex; gap: 7px; align-items: center; color: var(--ink); font-size: 13px; }
+  .fld label.chk { white-space: nowrap; }
+  .side .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+  .side .seg.s2 { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .side .seg button { padding: 5px 4px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side .seg button + button { box-shadow: -1px 0 0 var(--btn-line); }
+  .side .seg.s2 button:nth-child(n+3) { box-shadow: 0 -1px 0 var(--btn-line), -1px 0 0 var(--btn-line); }
+  .side .seg.s2 button:nth-child(3) { box-shadow: 0 -1px 0 var(--btn-line); }
+  .progress.wrap { white-space: normal; overflow: visible; min-height: 0; margin: 0; }
+  .progress.wrap:empty, #buildStatus:empty, #alnStatus:empty { display: none; }
+  .side .methods { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--btn-line); border-radius: 8px; overflow: hidden; }
+  .side .method, .side .method.sel { border: none; border-radius: 0; padding: 6px 4px; text-align: center; background: var(--btn); line-height: 1.25; }
+  .side .method + .method { box-shadow: -1px 0 0 var(--btn-line); }
+  .side .method:hover { background: var(--hover); }
+  .side .method.sel { background: var(--accent); color: var(--on-accent); }
+  .side .method b { font-size: 12.5px; }
+  .side .method small { display: block; font-size: 11px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side .method span { display: none; }
+  .side .opts { margin-top: 0; display: grid; gap: 9px; }
+  .side .drop { padding: 12px; font-size: 13px; }
+  .side pre.log { max-height: 220px; font-size: 11px; }
+  .side .gallery { grid-template-columns: 1fr; gap: 8px; margin-top: 0; }
+  .side .tcard { display: grid; grid-template-columns: 62px minmax(0, 1fr); column-gap: 10px; padding: 8px 10px; }
+  .side .tcard.cur { padding: 7px 9px; }
+  .side .tcard .thumb { grid-row: 1 / span 5; height: 62px; align-self: center; }
+  .side .tcard .tt { margin-top: 0; font-size: 13px; }
+  .side .tcard .tm { font-size: 11.5px; line-height: 1.35; }
+  .side .tcard .ta { grid-column: 2; padding-top: 5px; }
+  .side .tcard.running .ring { width: 50px; height: 50px; margin: 6px 0; }
+  .colsbody { display: grid; gap: 7px; }
+  .colsbody .crow { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 13px; }
+  .colsbody .crow select { width: auto; }
+  .colsbody h4 { margin: 4px 0 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .ws.collapsed .side-title, .ws.collapsed .sbody, .ws.collapsed details.sect > summary span, .ws.collapsed details.sect > summary::after { display: none; }
+  .ws.collapsed .side-top { justify-content: center; padding: 6px 0; }
+  .ws.collapsed details.sect > summary { justify-content: center; padding: 12px 0; }
+  .ws.collapsed .side-tog .ic { transform: scaleX(-1); }
+  .wmain { min-width: 0; min-height: calc(100vh - var(--hdr, 130px) - 32px); }
+  .wmain > .card, .wmain > .banner { scroll-margin-top: calc(var(--hdr, 130px) + 12px); }
+  .wmain > .card:last-child { margin-bottom: 0; }
+  .viewbar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-bottom: 4px; }
+  .vtitle { font-size: 15px; } .vtitle small { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: 6px; }
+  .hint { margin: 0 0 8px; }
+  @media (max-width: 980px) { .ws, .ws.collapsed { grid-template-columns: 1fr; } .side { position: static; max-height: none; } .side-body { overflow: visible; } }
+  @media (max-width: 980px) { .ws.collapsed .side-body { display: flex; flex-wrap: wrap; } .ws.collapsed details.sect { border: none; } .ws.collapsed details.sect > summary { padding: 10px 12px; } }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -293,7 +410,23 @@
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5c-.8 0-1.5-.7-1.5-1.5z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v16h5.5c.8 0 1.5-.7 1.5-1.5z"/></symbol>
+  <symbol id="i-dna" viewBox="0 0 24 24"><path d="M7 3c0 6 10 6 10 12s-10 6-10 6M17 3c0 6-10 6-10 12s10 6 10 6"/><path d="M8.5 6.5h7M8.5 17.5h7"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><path d="M4 12h4M8 6v12M8 6h7M8 18h4M12 15v6M12 15h8M12 21h5"/><circle cx="17" cy="6" r="1.6"/><circle cx="20" cy="15" r="1.6"/><circle cx="17" cy="21" r="1.2"/></symbol>
+  <symbol id="i-dom" viewBox="0 0 24 24"><path d="M2 12h20"/><rect x="4" y="8.5" width="6" height="7" rx="2"/><rect x="13" y="8.5" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-anc" viewBox="0 0 24 24"><path d="M5 20V12h14v8M12 12V6"/><circle cx="12" cy="5" r="2.2"/><path d="M3 20h4M17 20h4"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+  <symbol id="i-install" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 7v6M9 10.5l3 3 3-3M8 20h8"/></symbol>
+  <symbol id="i-blast" viewBox="0 0 24 24"><path d="M3 7h12M3 12h18M3 17h9"/><circle cx="18" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
   <symbol id="i-tax" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.2V12M5 16.8V12h14v4.8M12 12v4.8"/></symbol>
+  <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14.5 10l-2 2 2 2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></symbol>
+  <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8.2 8.4L20 17M8.2 15.6L20 7"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-shape" viewBox="0 0 24 24"><path d="M3 18.5a9 9 0 0 1 18 0"/><path d="M12 18.5l-5-6M12 18.5V9.5M12 18.5l5-6"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="7" cy="12" r="3.2" fill="currentColor"/><circle cx="17" cy="12" r="3.2"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.9 0-1.3-1.1-1.6-1.1-2.7 0-1 .8-1.4 1.8-1.4H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10" cy="7" r="1.1"/><circle cx="15" cy="7.2" r="1.1"/></symbol>
+  <symbol id="i-cols" viewBox="0 0 24 24"><path d="M3 6h9M3 12h9M3 18h9"/><rect x="15" y="4" width="2.5" height="16" rx="1"/><rect x="19" y="4" width="2.5" height="16" rx="1"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M3 14.5h18M9 5v14M15 5v14"/></symbol>
   <symbol id="i-illus" viewBox="0 0 176 96">
     <path d="M8 48H20M20 24V72M20 24H44M44 14V34M44 14H70M44 34H62M20 72H34M34 60V84M34 60H58M34 84H50" fill="none" stroke="var(--strong-line)" stroke-width="2.4" stroke-linecap="round"/>
     <circle cx="70" cy="14" r="4.5" fill="#0072B2"/><circle cx="62" cy="34" r="4.5" fill="#E69F00"/><circle cx="58" cy="60" r="4.5" fill="#009E73"/><circle cx="50" cy="84" r="4.5" fill="#CC79A7"/>
@@ -304,25 +437,19 @@
 </defs></svg>
 <header class="topbar">
   <div class="in">
-    <div class="brand" title="__APP_NAME__ · __APP_TAGLINE__"><svg class="logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs><linearGradient id="psbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E6F2FF"/></linearGradient></defs>
-  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#psbg)" stroke="#CFE3FA" stroke-width="1.2"/>
-  <path d="M32 55V41.5H18.5Q14 41.5 14 37V21" fill="none" stroke="#0B3D91" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M32 41.5H45.5Q50 41.5 50 37V21M32 41.5V14" fill="none" stroke="#2E9BFF" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="14" cy="19" r="6.4" fill="#19A7CE" stroke="#0B3D91" stroke-width="3.2"/>
-  <circle cx="32" cy="12.5" r="6.4" fill="#FFD166" stroke="#2E9BFF" stroke-width="3.2"/>
-  <circle cx="50" cy="19" r="6.4" fill="#FF7AB6" stroke="#2E9BFF" stroke-width="3.2"/>
-  <circle cx="32" cy="55" r="5" fill="#0B3D91"/>
-</svg><span>__APP_NAME__<small>v__APP_VERSION__</small></span></div>
-    <input type="text" id="projectName" value="Untitled project" title="Project name (used for file names)">
-    <button class="small" id="btnNew"><svg class="ic " aria-hidden="true"><use href="#i-new"/></svg>New</button>
-    <button class="small" id="btnOpen"><svg class="ic " aria-hidden="true"><use href="#i-open"/></svg>Open project…</button>
-    <button class="small" id="btnSave"><svg class="ic " aria-hidden="true"><use href="#i-save"/></svg>Save project</button>
-    <input type="file" id="openFile" accept=".json" hidden>
+    <button class="brand" id="btnHome" title="Home: about __APP_NAME__ (your work stays open)">__LOGO_MARK__<span>__APP_NAME__<small>v__APP_VERSION__</small></span></button>
+    <div class="stabs" id="sessionTabs" role="tablist" aria-label="Open sessions"><input type="text" id="projectName" value="Untitled session" title="Name of this session (used for file names): click to rename" spellcheck="false" size="16"></div>
+    <button class="small iconly" id="btnNew" title="New session in a new tab (Alt+N)" aria-label="New session"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <div class="grow"></div>
+    <button class="small" id="btnOpen" title="Open a session file in a new tab (Ctrl+O)"><svg class="ic " aria-hidden="true"><use href="#i-open"/></svg>Open…</button>
+    <span class="seg savegrp"><button class="small" id="btnSave" title="Save this session (Ctrl+S)"><svg class="ic " aria-hidden="true"><use href="#i-save"/></svg>Save</button><button class="small" id="btnSaveAs" title="Save a copy, as a session file or as a file that opens with a double-click (Ctrl+Shift+S)">Save as…</button></span>
+    <input type="file" id="openFile" accept=".phylosense,.json,.html,.htm" hidden>
+    <input type="file" id="treeFile" accept=".nwk,.newick,.tree,.tre,.treefile,.nex,.nexus,.txt" hidden>
     <div class="grow"></div>
     <div class="engines" title="Analysis engines (run on your computer)">
       <span class="eng" id="engMAFFT">MAFFT</span><span class="eng" id="engFastTree">FastTree</span><span class="eng" id="engIQTREE">IQ-TREE</span>
     </div>
+    <button class="small primary" id="btnInstall" hidden title="Install __APP_NAME__ as an app on this computer"><svg class="ic" aria-hidden="true"><use href="#i-install"/></svg>Install app</button>
     <button class="small" id="btnGuide" title="How to use __APP_NAME__ and read your trees"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>Guide</button>
     <button class="small iconly" id="btnTheme" title="Colour theme"></button>
   </div>
@@ -334,287 +461,356 @@
 </header>
 
 <main>
-<!-- ===================== 1. SEQUENCES ===================== -->
-<section id="tab-seqs">
-  <div class="card">
-    <p class="small muted" style="margin:-4px 0 12px">Build a tree in three steps: add sequences, align them with MAFFT, then build the tree. Everything runs on this computer and your sequences are never uploaded. Searching, fetching and taxonomy look-ups send only your search words, accession numbers or organism names to UniProt or NCBI.</p>
-    <div class="row between"><h2 style="margin:0">Add sequences</h2>
-      <div class="row small muted">Examples: <button class="link" id="exPbp">34 class A PBPs (protein)</button><button class="link" id="exDna">17 vertebrate sequences (DNA)</button><button class="link help" data-guide="g-four-ways-to-add-sequences">Help</button></div></div>
-    <div class="grid3" style="margin-top:12px">
-      <div class="box">
-        <h3>Paste</h3>
-        <textarea id="pasteBox" rows="6" spellcheck="false" placeholder=">name1&#10;MKFVKYFLILAVCC...&#10;>name2&#10;..."></textarea>
-        <div class="row" style="margin-top:8px"><button id="btnPaste">Add pasted sequences</button></div>
-      </div>
-      <div class="box">
-        <h3>Files</h3>
-        <div class="drop" id="dropZone"><svg class="ic " aria-hidden="true"><use href="#i-upload"/></svg>Drop FASTA files here<br><span class="small">or</span><br><button class="small" id="btnFiles">Choose files…</button></div>
-        <input type="file" id="fileInput" multiple accept=".fa,.fasta,.fas,.faa,.fna,.ffn,.txt,.aln" hidden>
-      </div>
-      <div class="box">
-        <div class="row between"><h3 style="margin:0">From UniProt or NCBI</h3><span class="seg" id="segFetch"><button data-v="acc" class="on">Accessions</button><button data-v="search">Search</button></span></div>
-        <div id="fetchAcc" style="margin-top:8px">
-          <textarea id="accBox" rows="4" spellcheck="false" placeholder="UniProt or NCBI accessions, e.g.&#10;P02918, Q1D9N4&#10;WP_001336003.1&#10;NP_417855.4"></textarea>
-          <div class="row" style="margin-top:8px">
-            <select id="accDb" title="Database">
-              <option value="auto">Detect database</option><option value="uniprot">UniProt</option>
-              <option value="protein">NCBI Protein</option><option value="nuccore">NCBI Nucleotide</option>
-            </select>
-            <button id="btnFetch">Fetch</button>
-          </div>
-        </div>
-        <div id="fetchSearch" style="margin-top:8px" hidden>
-          <input type="search" id="dbQuery" style="width:100%" placeholder="e.g. penicillin-binding protein 1A Myxococcus">
-          <div class="row" style="margin-top:8px">
-            <select id="dbWhere" title="Database">
-              <option value="sprot">UniProt, reviewed (Swiss-Prot)</option><option value="uniprot">UniProt, all</option>
-              <option value="protein">NCBI Protein</option><option value="nuccore">NCBI Nucleotide</option>
-            </select>
-            <select id="dbMax" title="Most results to show"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option><option value="250">250</option></select>
-            <button id="btnSearch"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Search</button>
-          </div>
-          <div class="small muted" id="dbTips" style="margin-top:6px">UniProt understands <code>gene:mrcA</code>, <code>organism_name:Myxococcus</code>, <code>taxonomy_id:1224</code>, <code>length:[600 TO 900]</code>.</div>
-        </div>
-        <div class="progress" id="fetchStatus"></div>
+<!-- ===================== 0. HOME ===================== -->
+<section id="tab-home" hidden>
+  <div class="card hero">
+    <div class="hero-text">
+      <div class="lockup hero-lockup">__LOGO_LOCKUPS_1__</div>
+      <p class="hero-lead">Phylogenetic trees from DNA and protein sequences, right in your browser.</p>
+      <p class="hero-sub">Find sequences, align them with MAFFT, build trees with Neighbor-Joining, FastTree or IQ-TREE, colour them by taxonomy, protein domains or your own groups, and export figures for papers and talks. Nothing to install, and your sequences stay on this computer.</p>
+      <div class="row hero-actions">
+        <button class="primary" id="homeStart"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Start a new tree</button>
+        <button id="homeExample"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Try the example</button>
+        <button id="homeOpen"><svg class="ic" aria-hidden="true"><use href="#i-open"/></svg>Open session…</button>
+        <button id="homeTree"><svg class="ic" aria-hidden="true"><use href="#i-tree"/></svg>Open a tree file…</button>
+        <button class="link" data-guide="g-quick-start-5-minutes">Read the guide</button>
       </div>
     </div>
-    <div id="hitsPanel" class="hits" hidden>
-      <div class="row between"><b id="hitsTitle">Search results</b>
-        <span class="row"><button class="small" id="hitsAll">Select all</button><button class="small" id="hitsNone">Select none</button><button class="small primary" id="hitsAdd">Add selected</button><button class="small iconly" id="hitsClose" title="Close the results">✕</button></span></div>
-      <div class="hitsbody"><table class="hitstab"><thead><tr><th></th><th>Accession</th><th>Protein or sequence</th><th>Organism</th><th class="num">Length</th></tr></thead><tbody id="hitsBody"></tbody></table></div>
-    </div>
+    <div class="hero-art" id="homeArt" aria-hidden="true"></div>
+  </div>
+
+  <div class="card" id="homeContinueCard" hidden>
+    <div class="row between"><div><h2 style="margin:0">Continue where you left off</h2><div class="small muted" id="homeContinueInfo"></div></div>
+      <div class="row" id="homeContinueBtns"></div></div>
+  </div>
+
+  <div class="card" id="homeRecentCard" hidden>
+    <div class="row between"><h2 style="margin:0">Recent sessions</h2><span class="small muted">Saved automatically in this browser · <button class="link" id="homeRecentClear">Clear list</button></span></div>
+    <div class="recent" id="homeRecent"></div>
+  </div>
+
+  <div class="grid3 steps3">
+    <div class="card stepc"><div class="stepn">1</div><h3>Sequences</h3><p>Paste or drop FASTA files, fetch accessions, search UniProt and NCBI, or BLAST one protein to collect its relatives. Each sequence is checked for duplicates, fragments and stop codons.</p></div>
+    <div class="card stepc"><div class="stepn">2</div><h3>Alignment</h3><p>MAFFT lines up the sequences. Remove gappy columns, colour by conservation or chemistry, see a sequence logo and find motifs such as SxxK.</p></div>
+    <div class="card stepc"><div class="stepn">3</div><h3>Tree</h3><p>Neighbor-Joining in seconds, FastTree in minutes, or IQ-TREE with model selection and bootstrap for publication; on a multi-core computer, several IQ-TREE searches can run side by side.</p></div>
   </div>
 
   <div class="card">
-    <div class="row between">
-      <h2 style="margin:0">Your sequences</h2>
-      <div class="row">
-        <button class="small" id="seqTax" title="Look up the organism and its lineage (domain to species) for every sequence at UniProt or NCBI"><svg class="ic" aria-hidden="true"><use href="#i-tax"/></svg>Get taxonomy</button>
-        <button class="small" id="seqMeta" title="A table (CSV or tab-separated) with sequence names in the first column and groups (for example class or organism group) in the others">Load groups table…</button>
-        <label id="seqMetaWrap" hidden>Colour by <select id="seqMetaCol"></select></label>
-        <label>Sequence type
-          <select id="seqType">
-            <option value="protein">Protein</option>
-            <option value="dna">DNA (non-coding or mixed)</option>
-            <option value="coding">DNA, protein-coding (codon-aware alignment)</option>
-          </select>
-        </label>
-      </div>
+    <h2 style="margin-top:0">What you can do</h2>
+    <div class="features">
+      <div class="feat"><svg class="ic" aria-hidden="true"><use href="#i-dna"/></svg><b>Genes, proteins and organisms</b><span>DNA, protein-coding DNA (aligned codon by codon) and proteins; organisms through marker genes such as 16S rRNA or RpoB.</span></div>
+      <div class="feat"><svg class="ic" aria-hidden="true"><use href="#i-blast"/></svg><b>Search and BLAST</b><span>Search UniProt and NCBI, or BLAST a protein at EMBL-EBI, then tick the hits to add.</span></div>
+      <div class="feat"><svg class="ic" aria-hidden="true"><use href="#i-tax"/></svg><b>Colour by taxonomy</b><span>One click finds the lineage of every sequence, from domain to species, and colours clades by phylum, class or genus.</span></div>
+      <div class="feat"><svg class="ic" aria-hidden="true"><use href="#i-dom"/></svg><b>Protein domains</b><span>Pfam domain diagrams next to the tree show which proteins share which domains.</span></div>
+      <div class="feat"><svg class="ic" aria-hidden="true"><use href="#i-anc"/></svg><b>Ancestral residues</b><span>See the most likely ancestral residues at a motif on every inner node, with their probabilities.</span></div>
+      <div class="feat"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg><b>Elegant figures</b><span>Rectangular, circular, half-circle and unrooted layouts, curved branches, clade wedges, and journal-sized SVG, PDF or PNG.</span></div>
+      <div class="feat"><svg class="ic" aria-hidden="true"><use href="#i-tree"/></svg><b>Open existing trees</b><span>Load a Newick or Nexus tree made elsewhere and colour, root, label and export it.</span></div>
+      <div class="feat"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg><b>Sessions and autosave</b><span>Save everything in one .phylosense file; your recent work is also kept in this browser automatically.</span></div>
     </div>
-    <div class="empty" id="seqEmpty">
-      <svg class="illus" aria-hidden="true"><use href="#i-illus"/></svg>
-      <h3>Start with your sequences</h3>
-      <p>Paste them, drop FASTA files anywhere on this page, or fetch accession numbers above. Or try an example:</p>
-      <div class="row"><button id="exPbp2"><svg class="ic " aria-hidden="true"><use href="#i-flask"/></svg>34 class A PBPs (protein)</button><button id="exDna2"><svg class="ic " aria-hidden="true"><use href="#i-flask"/></svg>17 vertebrate sequences (DNA)</button></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">Private and offline</h3>
+      <p class="small">MAFFT, FastTree and IQ-TREE run inside this page, on your computer. Searching, fetching and taxonomy look-ups send only search words, accession numbers or organism names to UniProt or NCBI; BLAST sends the one protein you search with to EMBL-EBI, and <i>Protein domains</i> sends only a checksum (a short fingerprint) of each protein to UniProt. Everything else works without internet.</p></div>
+    <div class="card"><h3 style="margin-top:0">Install as an app</h3>
+      <p class="small" id="homeInstallText"></p>
+      <button class="primary" id="homeInstallBtn" hidden><svg class="ic" aria-hidden="true"><use href="#i-install"/></svg>Install __APP_NAME__</button></div>
+  </div>
+  <p class="small muted" style="text-align:center;margin:4px 0 18px">__APP_NAME__ __APP_VERSION__ · __APP_TAGLINE__ · <button class="link" data-guide="g-how-to-cite">How to cite</button></p>
+</section>
+
+<!-- ===================== 1. SEQUENCES ===================== -->
+<section id="tab-seqs" class="ws">
+  <aside class="side" data-panel="seqs" aria-label="Sequence options">
+    <div class="side-top"><span class="side-title">Add and prepare</span><button class="iconly side-tog" title="Hide this panel" aria-label="Hide this panel"><svg class="ic" aria-hidden="true"><use href="#i-side"/></svg></button></div>
+    <div class="side-body">
+      <details class="sect" data-sect="paste" open><summary title="Paste or open files"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg><span>Paste or open files</span></summary><div class="sbody">
+        <textarea id="pasteBox" rows="5" spellcheck="false" placeholder=">name1&#10;MKFVKYFLILAVCC...&#10;>name2&#10;..."></textarea>
+        <button id="btnPaste">Add pasted sequences</button>
+        <div class="drop" id="dropZone"><svg class="ic " aria-hidden="true"><use href="#i-upload"/></svg>Drop FASTA files here or anywhere on the page<br><button class="small" id="btnFiles" style="margin-top:6px">Choose files…</button></div>
+        <input type="file" id="fileInput" multiple accept=".fa,.fasta,.fas,.faa,.fna,.ffn,.txt,.aln" hidden>
+      </div></details>
+      <details class="sect" data-sect="db" open><summary title="UniProt, NCBI and BLAST"><svg class="ic" aria-hidden="true"><use href="#i-db"/></svg><span>UniProt, NCBI and BLAST</span></summary><div class="sbody">
+        <span class="seg" id="segFetch"><button data-v="acc" class="on">Accessions</button><button data-v="search">Search</button><button data-v="blast" title="Find relatives of one protein with BLAST at EMBL-EBI">BLAST</button></span>
+        <div id="fetchAcc" class="sbody0">
+          <textarea id="accBox" rows="4" spellcheck="false" placeholder="UniProt or NCBI accessions, e.g.&#10;P02918, Q1D9N4&#10;WP_001336003.1&#10;NP_417855.4"></textarea>
+          <div class="fld"><span class="k">Database</span><select id="accDb" title="Database"><option value="auto">Detect database</option><option value="uniprot">UniProt</option><option value="protein">NCBI Protein</option><option value="nuccore">NCBI Nucleotide</option></select></div>
+          <button id="btnFetch">Fetch</button>
+        </div>
+        <div id="fetchSearch" class="sbody0" hidden>
+          <input type="search" id="dbQuery" placeholder="e.g. penicillin-binding protein 1A Myxococcus">
+          <div class="fld"><span class="k">Database</span><select id="dbWhere" title="Database"><option value="sprot">UniProt, reviewed (Swiss-Prot)</option><option value="uniprot">UniProt, all</option><option value="protein">NCBI Protein</option><option value="nuccore">NCBI Nucleotide</option></select></div>
+          <div class="fld"><span class="k">Show up to</span><select id="dbMax" title="Most results to show"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option><option value="250">250</option></select></div>
+          <button id="btnSearch"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Search</button>
+          <div class="small muted" id="dbTips">UniProt understands <code>gene:mrcA</code>, <code>organism_name:Myxococcus</code>, <code>taxonomy_id:1224</code>, <code>length:[600 TO 900]</code>.</div>
+        </div>
+        <div id="fetchBlast" class="sbody0" hidden>
+          <div class="fld"><span class="k">Query</span><select id="blastQuery" title="The protein to search with"></select></div>
+          <textarea id="blastSeq" rows="3" spellcheck="false" placeholder="Paste one protein sequence (plain or FASTA)"></textarea>
+          <div class="fld"><span class="k">Database</span><select id="blastDb" title="Database"><option value="uniprotkb_swissprot">UniProtKB/Swiss-Prot (reviewed)</option><option value="uniprotkb_bacteria">UniProtKB, Bacteria</option><option value="uniprotkb">UniProtKB, all</option><option value="uniref90">UniRef90 (one per 90% cluster)</option><option value="uniref50">UniRef50 (one per 50% cluster)</option></select></div>
+          <div class="fld"><span class="k">Hits</span><select id="blastMax" title="Most hits to report"><option value="50">50 hits</option><option value="100" selected>100 hits</option><option value="250">250 hits</option><option value="500">500 hits</option></select></div>
+          <div class="fld"><span class="k">E-value</span><select id="blastExp" title="Report hits with an E-value up to"><option value="1e-50">E ≤ 1e-50</option><option value="1e-10">E ≤ 1e-10</option><option value="1e-5" selected>E ≤ 1e-5</option><option value="1e-3">E ≤ 0.001</option><option value="1.0">E ≤ 1</option></select></div>
+          <div class="fld"><span class="k">Your e-mail</span><input type="email" id="blastEmail" placeholder="EBI asks for it"></div>
+          <div class="fld"><span class="k">Taxon ID</span><input type="text" id="blastTax" placeholder="optional, e.g. 2" title="Only search one group: an NCBI taxon ID, for example 2 (Bacteria) or 1224 (Pseudomonadota)"></div>
+          <div class="btnrow"><button id="btnBlast"><svg class="ic" aria-hidden="true"><use href="#i-blast"/></svg>BLAST</button><button id="btnBlastStop" hidden>Stop</button></div>
+          <div class="small muted">Runs NCBI BLAST+ (blastp) at EMBL-EBI; usually 1–5 minutes. The query sequence and your e-mail are sent to EBI. <button class="link help" data-guide="g-blast-a-data-set-from-one-protein">How to choose the settings</button></div>
+        </div>
+        <div class="progress wrap" id="fetchStatus"></div>
+      </div></details>
+      <details class="sect" data-sect="examples"><summary title="Examples"><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg><span>Examples</span></summary><div class="sbody">
+        <button id="exPbp">34 class A PBPs (protein)</button>
+        <button id="exDna">17 vertebrate sequences (DNA)</button>
+        <button class="link help" data-guide="g-ways-to-add-sequences">Help: ways to add sequences</button>
+      </div></details>
+      <details class="sect" data-sect="type" open><summary title="Sequence type"><svg class="ic" aria-hidden="true"><use href="#i-dna"/></svg><span>Sequence type</span></summary><div class="sbody">
+        <select id="seqType">
+          <option value="protein">Protein</option>
+          <option value="dna">DNA (non-coding or mixed)</option>
+          <option value="coding">DNA, protein-coding (codon-aware alignment)</option>
+        </select>
+      </div></details>
+      <details class="sect" data-sect="groups"><summary title="Taxonomy and groups"><svg class="ic" aria-hidden="true"><use href="#i-tax"/></svg><span>Taxonomy and groups</span></summary><div class="sbody">
+        <button id="seqTax" title="Look up the organism and its lineage (domain to species) for every sequence at UniProt or NCBI"><svg class="ic" aria-hidden="true"><use href="#i-tax"/></svg>Get taxonomy</button>
+        <button id="seqMeta" title="A table (CSV or tab-separated) with sequence names in the first column and groups (for example class or organism group) in the others">Load groups table…</button>
+        <div class="fld" id="seqMetaWrap" hidden><span class="k">Colour by</span><select id="seqMetaCol"></select></div>
+      </div></details>
+      <details class="sect" data-sect="clean"><summary title="Select and clean up"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Select and clean up</span></summary><div class="sbody">
+        <div class="btnrow"><button class="small" id="btnAll">Select all</button><button class="small" id="btnNone">Select none</button></div>
+        <div class="btnrow"><button class="small" id="btnDropOff">Remove unselected</button><button class="small" id="btnDedup">Remove duplicates</button></div>
+        <div class="btnrow"><button class="small" id="btnClear">Remove all</button></div>
+      </div></details>
     </div>
-    <div id="seqMain" hidden>
-      <div class="row small" style="margin:10px 0">
-        <span id="seqSummary" class="muted">No sequences yet.</span>
-        <span class="grow"></span>
-        <button class="small" id="btnAll">Select all</button><button class="small" id="btnNone">Select none</button>
-        <button class="small" id="btnDropOff">Remove unselected</button><button class="small" id="btnDedup">Remove duplicates</button>
-        <button class="small" id="btnClear">Remove all</button>
-      </div>
-      <div id="seqHist" title="Sequence lengths: the dashed line is the median; orange bars are less than half the median"></div>
-      <ul class="issues" id="seqIssues" hidden></ul>
-      <div class="tablewrap" id="seqTableWrap">
-        <table class="seqs"><thead><tr><th style="width:28px"></th><th style="width:40px">#</th><th>Name (editable; used in the tree)</th><th class="num" style="width:130px">Length</th><th>Organism / group</th><th>Source</th><th>Description</th><th style="width:150px">Checks</th></tr></thead>
-        <tbody id="seqBody"></tbody></table>
-      </div>
+  </aside>
+  <div class="wmain">
+    <div id="hitsPanel" class="hits card" hidden>
+      <div class="row between"><b id="hitsTitle">Search results</b>
+        <span class="row"><button class="small" id="hitsAll">Select all</button><button class="small" id="hitsNone">Select none</button><button class="small primary" id="hitsAdd">Add selected</button><button class="small iconly" id="hitsClose" title="Close the results">✕</button></span></div>
+      <div class="row small" id="hitsFilters" hidden style="margin-top:8px"><label>Identity ≥ <input type="number" id="hfIdent" value="30" min="0" max="100" style="width:56px">%</label><label>Coverage ≥ <input type="number" id="hfCover" value="60" min="0" max="100" style="width:56px">%</label><label><input type="checkbox" id="hfOnePer"> one per species</label><label id="hfQueryWrap"><input type="checkbox" id="hfQuery" checked> add my query too</label><button class="small" id="hfApply">Select matching</button></div>
+      <div class="hitsbody"><table class="hitstab"><thead id="hitsHead"><tr><th></th><th>Accession</th><th>Protein or sequence</th><th>Organism</th><th class="num">Length</th></tr></thead><tbody id="hitsBody"></tbody></table></div>
     </div>
-    <div class="row" style="margin-top:12px"><span class="grow"></span><button class="primary" id="goAlign" disabled>Next: alignment →</button></div>
+    <div class="card">
+      <div class="row between"><h2 style="margin:0">Your sequences</h2><span class="small muted">Step 1 of 3: add sequences, then align them and build the tree.</span></div>
+      <p class="small muted" style="margin:6px 0 0">Everything runs on this computer and your sequences are not uploaded, except the one protein you choose to BLAST at EMBL-EBI. Searching, fetching and taxonomy look-ups send only your search words, accession numbers or organism names to UniProt or NCBI.</p>
+      <div class="empty" id="seqEmpty">
+        <svg class="illus" aria-hidden="true"><use href="#i-illus"/></svg>
+        <h3>Start with your sequences</h3>
+        <p>Paste them or fetch accession numbers in the panel on the left, or drop FASTA files anywhere on this page. Or try an example:</p>
+        <div class="row"><button id="exPbp2"><svg class="ic " aria-hidden="true"><use href="#i-flask"/></svg>34 class A PBPs (protein)</button><button id="exDna2"><svg class="ic " aria-hidden="true"><use href="#i-flask"/></svg>17 vertebrate sequences (DNA)</button></div>
+      </div>
+      <div id="seqMain" hidden>
+        <div class="row small" style="margin:10px 0"><span id="seqSummary" class="muted">No sequences yet.</span></div>
+        <div id="seqHist" title="Sequence lengths: the dashed line is the median; orange bars are less than half the median"></div>
+        <ul class="issues" id="seqIssues" hidden></ul>
+        <div class="tablewrap" id="seqTableWrap">
+          <table class="seqs"><thead><tr><th style="width:28px"></th><th style="width:40px">#</th><th>Name (editable; used in the tree)</th><th class="num" style="width:130px">Length</th><th>Organism / group</th><th>Source</th><th>Description</th><th style="width:150px">Checks</th></tr></thead>
+          <tbody id="seqBody"></tbody></table>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px"><span class="grow"></span><button class="primary" id="goAlign" disabled>Next: alignment →</button></div>
+    </div>
   </div>
 </section>
 
 <!-- ===================== 2. ALIGNMENT ===================== -->
-<section id="tab-aln" hidden>
-  <div class="banner" id="alnStale" hidden><svg class="ic " aria-hidden="true"><use href="#i-warn"/></svg> Your sequences changed after this alignment was made. Align again to include the changes.</div>
-  <div class="card">
-    <h2>Align with MAFFT</h2>
-    <div class="row">
-      <label>Method
-        <select id="alnMethod">
-          <option value="auto" selected>Auto: MAFFT picks the method for your data</option>
-          <option value="linsi">L-INS-i: most accurate (up to about 200 sequences)</option>
-          <option value="ginsi">G-INS-i: similar full-length sequences</option>
-          <option value="einsi">E-INS-i: long unalignable regions</option>
-          <option value="fftnsi">FFT-NS-i: iterative, medium-size sets</option>
-          <option value="fftns2">FFT-NS-2: fast, large sets</option>
-        </select>
-      </label>
-      <button class="primary" id="btnAlign"><svg class="ic " aria-hidden="true"><use href="#i-play"/></svg>Align</button>
-      <button id="btnAlignStop" disabled>Stop</button>
-      <button class="link help" data-guide="g-alignment-methods-mafft">Which method?</button>
-      <button id="btnUseAsIs" hidden title="Your sequences already have the same length and contain gaps">Use my sequences as the alignment</button>
-      <span id="alnStatus"></span>
-    </div>
-    <div class="small muted" id="alnNote" style="margin-top:6px"></div>
-    <div class="progress" id="alnProgress"></div>
-    <details><summary>MAFFT output</summary><pre class="log" id="alnLog"></pre></details>
-  </div>
-
-  <div class="card empty" id="alnEmpty">
-    <svg class="illus" aria-hidden="true"><use href="#i-illus"/></svg>
-    <h3 id="alnEmptyTitle">Your alignment will appear here</h3>
-    <p id="alnEmptyText">Choose a method above and click Align.</p>
-    <div class="row" id="alnEmptyRow"><button id="alnEmptyBtn">Go to sequences</button></div>
-  </div>
-
-  <div class="card" id="alnCard" hidden>
-    <div class="row between"><h2 style="margin:0">Alignment</h2>
-      <div class="row small"><span id="alnDownloads"></span></div></div>
-    <div class="metrics" id="alnMetrics" style="margin-top:12px"></div>
-    <canvas id="overview"></canvas>
-    <div class="legend small" id="alnLegend" style="margin-top:6px"></div>
-    <div class="alnctl">
-      <label>Colour <select id="alnScheme"><option value="identity">By conservation</option><option value="chemistry">By chemistry (ClustalX-like)</option><option value="hydro">By hydrophobicity</option><option value="nucleotide">Nucleotides</option><option value="plain">No colour</option></select></label>
-      <label>Number by <select id="alnRef"></select></label>
-      <label>Zoom <input type="range" id="alnZoom" min="1" max="16" value="10" style="vertical-align:middle"></label>
-      <label><input type="checkbox" id="alnLogo" checked> Logo</label>
-      <label><input type="checkbox" id="alnShowTrim" checked> Shade removed columns</label>
-    </div>
-    <div class="alnctl" style="margin-top:0">
-      <label>Find motif <input type="search" id="motifQ" placeholder="SxxK, K[TS]G or S-x-x-K" style="width:180px"></label>
-      <button class="small" id="motifFind"><svg class="ic " aria-hidden="true"><use href="#i-search"/></svg>Find</button>
-      <span class="mchips" id="motifChips"></span>
-      <span class="small muted" id="motifInfo"></span>
-    </div>
-    <div id="alnWrap"><div id="alnScroll"><div id="alnSpacer"><canvas id="alnCanvas"></canvas></div></div><div class="pop-tip" id="alnTip" hidden></div></div>
-    <div class="small muted" style="margin-top:6px">Click the overview to jump to a position. Hover over a residue for details.</div>
-    <div class="box" style="margin-top:12px">
-      <div class="row">
-        <label><input type="checkbox" id="trimOn" checked> Remove columns with more than</label>
-        <input type="number" id="trimPct" value="50" min="1" max="100" step="5" style="width:70px">
-        <label>% gaps before building trees</label>
-        <button class="link help" data-guide="g-removing-gappy-columns-trimming">Why?</button>
-        <span class="small" id="trimInfo"></span>
+<section id="tab-aln" class="ws" hidden>
+  <aside class="side" data-panel="aln" aria-label="Alignment options">
+    <div class="side-top"><span class="side-title">Alignment</span><button class="iconly side-tog" title="Hide this panel" aria-label="Hide this panel"><svg class="ic" aria-hidden="true"><use href="#i-side"/></svg></button></div>
+    <div class="side-body">
+      <details class="sect" data-sect="align" open><summary title="Align with MAFFT"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Align with MAFFT</span></summary><div class="sbody">
+        <div class="fld1"><span class="k">Method</span>
+          <select id="alnMethod">
+            <option value="auto" selected>Auto: MAFFT picks the method for your data</option>
+            <option value="linsi">L-INS-i: most accurate (up to about 200 sequences)</option>
+            <option value="ginsi">G-INS-i: similar full-length sequences</option>
+            <option value="einsi">E-INS-i: long unalignable regions</option>
+            <option value="fftnsi">FFT-NS-i: iterative, medium-size sets</option>
+            <option value="fftns2">FFT-NS-2: fast, large sets</option>
+          </select></div>
+        <div class="btnrow"><button class="primary" id="btnAlign"><svg class="ic " aria-hidden="true"><use href="#i-play"/></svg>Align</button><button id="btnAlignStop" disabled>Stop</button><button class="link help" data-guide="g-alignment-methods-mafft">Which method?</button></div>
+        <button id="btnUseAsIs" hidden title="Your sequences already have the same length and contain gaps">Use my sequences as the alignment</button>
+        <span id="alnStatus"></span>
+        <div class="small muted" id="alnNote"></div>
+        <div class="progress wrap" id="alnProgress"></div>
+        <details><summary>MAFFT output</summary><pre class="log" id="alnLog"></pre></details>
+      </div></details>
+      <div id="alnOpts" hidden>
+        <details class="sect" data-sect="trim" open><summary title="Gappy columns"><svg class="ic" aria-hidden="true"><use href="#i-cut"/></svg><span>Gappy columns</span></summary><div class="sbody">
+          <label class="chk"><input type="checkbox" id="trimOn" checked> Remove gappy columns before building trees</label>
+          <div class="fld"><span class="k">More gaps than (%)</span><input type="number" id="trimPct" value="50" min="1" max="100" step="5"></div>
+          <div class="small"><span id="trimInfo"></span> <button class="link help" data-guide="g-removing-gappy-columns-trimming">Why?</button></div>
+        </div></details>
+        <details class="sect" data-sect="view" open><summary title="Colours and numbering"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg><span>Colours and numbering</span></summary><div class="sbody">
+          <div class="fld"><span class="k">Colour</span><select id="alnScheme"><option value="identity">By conservation</option><option value="chemistry">By chemistry (ClustalX-like)</option><option value="hydro">By hydrophobicity</option><option value="nucleotide">Nucleotides</option><option value="plain">No colour</option></select></div>
+          <div class="fld"><span class="k">Number by</span><select id="alnRef"></select></div>
+          <div class="fld"><span class="k">Zoom</span><input type="range" id="alnZoom" min="1" max="16" value="10"></div>
+          <label class="chk"><input type="checkbox" id="alnLogo" checked> Sequence logo</label>
+          <label class="chk"><input type="checkbox" id="alnShowTrim" checked> Shade removed columns</label>
+        </div></details>
+        <details class="sect" data-sect="motif" open><summary title="Motifs"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><span>Motifs</span></summary><div class="sbody">
+          <div class="btnrow nowrap"><input type="search" id="motifQ" placeholder="SxxK, K[TS]G or S-x-x-K"><button class="small" id="motifFind"><svg class="ic " aria-hidden="true"><use href="#i-search"/></svg>Find</button></div>
+          <span class="mchips" id="motifChips"></span>
+          <span class="small muted" id="motifInfo"></span>
+        </div></details>
+        <details class="sect" data-sect="download"><summary title="Download"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Download</span></summary><div class="sbody">
+          <div class="btnrow" id="alnDownloads"></div>
+        </div></details>
       </div>
     </div>
-    <div class="row" style="margin-top:12px"><span class="grow"></span><button class="primary" id="goTree">Next: build a tree →</button></div>
+  </aside>
+  <div class="wmain">
+    <div class="banner" id="alnStale" hidden><svg class="ic " aria-hidden="true"><use href="#i-warn"/></svg> Your sequences changed after this alignment was made. Align again to include the changes.</div>
+    <div class="card empty" id="alnEmpty">
+      <svg class="illus" aria-hidden="true"><use href="#i-illus"/></svg>
+      <h3 id="alnEmptyTitle">Your alignment will appear here</h3>
+      <p id="alnEmptyText">Choose a method on the left and click Align.</p>
+      <div class="row" id="alnEmptyRow"><button id="alnEmptyBtn">Go to sequences</button></div>
+    </div>
+    <div class="card" id="alnCard" hidden>
+      <div class="row between"><h2 style="margin:0">Alignment</h2><span class="small muted">Step 2 of 3</span></div>
+      <div class="metrics" id="alnMetrics" style="margin-top:12px"></div>
+      <canvas id="overview"></canvas>
+      <div class="legend small" id="alnLegend" style="margin-top:6px"></div>
+      <div id="alnWrap" style="margin-top:10px"><div id="alnScroll"><div id="alnSpacer"><canvas id="alnCanvas"></canvas></div></div><div class="pop-tip" id="alnTip" hidden></div></div>
+      <div class="small muted" style="margin-top:6px">Click the overview to jump to a position. Hover over a residue for details.</div>
+      <div class="row" style="margin-top:12px"><span class="grow"></span><button class="primary" id="goTree">Next: build a tree →</button></div>
+    </div>
   </div>
 </section>
 
 <!-- ===================== 3. TREE ===================== -->
-<section id="tab-tree" hidden>
-  <div class="card empty" id="treeNoAln" hidden>
-    <svg class="illus" aria-hidden="true"><use href="#i-illus"/></svg>
-    <h3>Align your sequences first</h3>
-    <p>Trees are built from the alignment. Make one in step 2, then come back here.</p>
-    <div class="row"><button class="primary" id="treeGoAln">Go to alignment</button></div>
-  </div>
-  <div class="card" id="buildCard">
-    <div class="row between"><h2 style="margin:0">Build a tree</h2><span class="row"><span class="small muted" id="treeInput"></span><button class="link help" data-guide="g-step-3-build-the-tree">Which method?</button></span></div>
-    <div class="methods" style="margin-top:12px">
-      <div class="method" data-m="nj"><b>Quick: Neighbor-Joining</b><span>Seconds. Distance tree for a first look; optional bootstrap.</span></div>
-      <div class="method sel" data-m="fasttree"><b>Fast: FastTree</b><span>Seconds to minutes. Approximate maximum likelihood with SH-like support.</span></div>
-      <div class="method" data-m="iqtree"><b>Publication: IQ-TREE</b><span>Minutes. Model selection and ultrafast bootstrap.</span></div>
-    </div>
-    <div class="opts" id="optsNJ" hidden>
-      <div class="row">
-        <label>Distance <select id="njModel"></select></label>
-        <label>Bootstrap <select id="njBoot"><option value="0">None</option><option value="100" selected>100 replicates</option><option value="500">500 replicates</option><option value="1000">1000 replicates</option></select></label>
+<section id="tab-tree" class="ws" hidden>
+  <aside class="side" data-panel="tree" aria-label="Tree options">
+    <div class="side-top"><span class="side-title">Tree</span><button class="iconly side-tog" title="Hide this panel" aria-label="Hide this panel"><svg class="ic" aria-hidden="true"><use href="#i-side"/></svg></button></div>
+    <div class="side-body">
+      <details class="sect" data-sect="build" id="buildCard" open><summary title="Build a tree"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Build a tree</span></summary><div class="sbody">
+        <span class="small muted" id="treeInput"></span>
+        <div class="methods" role="radiogroup" aria-label="Method">
+          <div class="method" data-m="nj" role="radio" tabindex="0" title="Neighbor-Joining"><b>Quick</b><small>NJ</small><span>Neighbor-Joining: seconds. A distance tree for a first look; optional bootstrap.</span></div>
+          <div class="method sel" data-m="fasttree" role="radio" tabindex="0"><b>Fast</b><small>FastTree</small><span>FastTree: seconds to minutes. Approximate maximum likelihood with SH-like support.</span></div>
+          <div class="method" data-m="iqtree" role="radio" tabindex="0"><b>Publication</b><small>IQ-TREE</small><span>IQ-TREE: minutes. Model selection, maximum likelihood and ultrafast bootstrap.</span></div>
+        </div>
+        <div class="small muted" id="methodNote"></div>
+        <div class="opts" id="optsNJ" hidden>
+          <div class="fld"><span class="k">Distance</span><select id="njModel"></select></div>
+          <div class="fld"><span class="k">Bootstrap</span><select id="njBoot"><option value="0">None</option><option value="100" selected>100 replicates</option><option value="500">500 replicates</option><option value="1000">1000 replicates</option></select></div>
+        </div>
+        <div class="opts" id="optsFT">
+          <div class="fld"><span class="k">Model</span><select id="ftModel"></select></div>
+          <label class="chk"><input type="checkbox" id="ftGamma" checked> Gamma rate variation (+G, 20 categories)</label>
+        </div>
+        <div class="opts" id="optsIQ" hidden>
+          <div class="fld1"><span class="k">Model</span><select id="iqModel"></select></div>
+          <div class="fld1"><span class="k">Branch support</span><select id="iqBoot"><option value="ufboot" selected>1000 ultrafast bootstraps</option><option value="ufboot_alrt">1000 ultrafast bootstraps + SH-aLRT</option><option value="none">None</option></select></div>
+          <div class="fld"><span class="k">Seed</span><input type="number" id="iqSeed" value="12345"></div>
+          <div class="fld" title="Run several complete IQ-TREE searches at once, one per processor core, and keep the tree with the best log-likelihood"><span class="k">Searches side by side</span><select id="iqCores"></select></div>
+          <div class="small muted"><span id="iqCoresInfo"></span> <button class="link help" data-guide="g-step-3-build-the-tree">More</button></div>
+          <div class="small muted">Keep this window in front while IQ-TREE runs; browsers slow down background tabs.</div>
+        </div>
+        <div class="btnrow"><button class="primary" id="btnBuild"><svg class="ic " aria-hidden="true"><use href="#i-play"/></svg>Build tree</button><button id="btnBuildStop" disabled>Stop</button><button class="link help" data-guide="g-step-3-build-the-tree">Which method?</button></div>
+        <span id="buildStatus"></span>
+        <div class="progress wrap" id="buildProgress"></div>
+        <details><summary>Program output</summary><pre class="log" id="buildLog"></pre></details>
+        <button id="treeOpenFile" title="Open a Newick or Nexus tree made with other software"><svg class="ic" aria-hidden="true"><use href="#i-tree"/></svg>Open a tree file…</button>
+      </div></details>
+      <details class="sect" data-sect="trees" id="runsCard" open hidden><summary title="Your trees"><svg class="ic" aria-hidden="true"><use href="#i-tree"/></svg><span>Your trees</span></summary><div class="sbody">
+        <div class="gallery" id="runsBody"></div>
+      </div></details>
+      <div id="viewOpts" hidden>
+        <details class="sect" data-sect="layout" open><summary title="Layout"><svg class="ic" aria-hidden="true"><use href="#i-shape"/></svg><span>Layout</span></summary><div class="sbody">
+          <span class="seg s2" id="segLayout"><button data-v="rect" class="on">Rectangular</button><button data-v="circular">Circular</button><button data-v="half" title="Half circle with the root at the bottom">Half circle</button><button data-v="unrooted">Unrooted</button></span>
+          <span class="seg" id="segBranch"><button data-v="phylo" class="on">Branch lengths</button><button data-v="clado">Cladogram</button></span>
+          <span class="seg" id="segCurve"><button data-v="straight" class="on">Straight</button><button data-v="curved">Curved</button></span>
+          <div class="btnrow"><button class="small" id="vMidpoint" title="Root the tree halfway along its longest path">Midpoint root</button><button class="small" id="vLadder">Ladderize</button><button class="link help" data-guide="g-the-root">Rooting</button></div>
+        </div></details>
+        <details class="sect" data-sect="look"><summary title="Look"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg><span>Look</span></summary><div class="sbody">
+          <div class="btnrow"><button class="small" id="vElegant" title="Half circle, curved branches, coloured clade wedges and no names"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>Elegant look</button><button class="small" id="vClassic" title="Back to the standard rectangular publication look">Classic look</button></div>
+          <div class="fld1"><span class="k">Style</span><span class="seg" id="segStyle"><button data-v="publication" class="on">Publication</button><button data-v="presentation">Presentation</button><button data-v="dark">Dark</button></span></div>
+          <div class="fld"><span class="k">Palette</span><select id="vPalette"><option value="cb">Colour-blind safe</option><option value="vivid">Vibrant</option></select></div>
+          <div class="fld"><span class="k">Text size</span><input type="range" id="vFont" min="8" max="22" value="12"></div>
+          <label class="chk" title="Hide the names for a cleaner overview; hover a dot to see its name"><input type="checkbox" id="vNames" checked> Names</label>
+          <label class="chk"><input type="checkbox" id="vItalic" checked> Italic species</label>
+          <label class="chk"><input type="checkbox" id="vAlign"> Line up names</label>
+          <button class="link help" data-guide="g-changing-the-look">All about the look</button>
+        </div></details>
+        <details class="sect" data-sect="support"><summary title="Branch support"><svg class="ic" aria-hidden="true"><use href="#i-dots"/></svg><span>Branch support</span></summary><div class="sbody">
+          <span class="seg" id="segSupport"><button data-v="dots" class="on">Dots</button><button data-v="numbers">Numbers</button><button data-v="off">Off</button></span>
+          <div class="fld" title="Filled dot (or bold number) from this value"><span class="k">Strong ≥</span><input type="number" id="vSupMin" value="95" min="0" max="100"></div>
+          <div class="fld" title="Open dot from this value"><span class="k">Moderate ≥</span><input type="number" id="vSupMid" value="70" min="0" max="100"></div>
+          <div class="fld" title="Show branches with lower support as unresolved; only the view changes"><span class="k">Collapse below <b id="vContractVal">off</b></span><input type="range" id="vContract" min="0" max="100" step="5" value="0"></div>
+          <button class="link help" data-guide="g-branch-support">Reading support values</button>
+        </div></details>
+        <details class="sect" data-sect="colours"><summary title="Colours and groups"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><span>Colours and groups</span></summary><div class="sbody">
+          <div class="btnrow"><button class="small" id="vTax" title="Look up the organism and its lineage (domain to species) for every sequence at UniProt or NCBI"><svg class="ic" aria-hidden="true"><use href="#i-tax"/></svg>Get taxonomy</button><button class="small" id="vMeta">Load groups table…</button></div>
+          <input type="file" id="metaFile" accept=".csv,.tsv,.txt" hidden>
+          <div class="fld" id="metaColWrap" hidden><span class="k">Colour by</span><select id="metaCol"></select></div>
+          <label class="chk" id="metaNamesWrap" hidden><input type="checkbox" id="vNameColors" checked> Colour names</label>
+          <button class="small" id="vCladeGroups" hidden title="Colour every clade whose sequences all share a group, and name the largest one of each group">Colour clades by group</button>
+          <div class="fld1" title="How coloured clades are shaded"><span class="k">Clade shading</span><span class="seg" id="segFill"><button data-v="band" class="on">Bands</button><button data-v="wedge" title="Shade from the root out to the names">Wedges</button></span></div>
+          <div class="btnrow"><button class="small" id="vCladeClear" title="Remove all clade colours and clade names from this tree">Remove clade colours</button><button class="small" id="vMetaClear" hidden>Clear colours</button></div>
+        </div></details>
+        <details class="sect" data-sect="data" id="colsPop"><summary title="Data beside the tree"><svg class="ic" aria-hidden="true"><use href="#i-cols"/></svg><span>Data beside the tree</span></summary><div class="sbody">
+          <button class="small" id="vDomains" title="Look up Pfam protein domains for every sequence and draw them beside the tree"><svg class="ic" aria-hidden="true"><use href="#i-dom"/></svg>Protein domains</button>
+          <div class="colsbody" id="colsBody"></div>
+        </div></details>
+        <details class="sect" data-sect="alnwin" id="alnPop"><summary title="Alignment beside the tree"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg><span>Alignment beside the tree</span></summary><div class="sbody">
+          <label class="chk"><input type="checkbox" id="apOn"> Show an alignment window next to the names</label>
+          <div class="fld"><span class="k">Window</span><select id="apWin"></select></div>
+          <div class="fld"><span class="k">Width</span><input type="number" id="apWidth" value="40" min="10" max="200" step="5"></div>
+          <div class="small muted">Rectangular layout only. Colours follow the alignment page. Save motifs there to list them here.</div>
+        </div></details>
+        <details class="sect" data-sect="asr" id="asrPop"><summary title="Ancestral residues"><svg class="ic" aria-hidden="true"><use href="#i-anc"/></svg><span>Ancestral residues</span></summary><div class="sbody">
+          <div class="small muted">The most likely residues at the inner nodes of this tree, at positions you choose (IQ-TREE ancestral reconstruction on this tree). <button class="link help" data-guide="g-ancestral-residues">How to read it</button></div>
+          <div class="fld"><span class="k">Positions</span><select id="asrWhere"></select></div>
+          <div class="fld" id="asrColsRow"><span class="k" id="asrColsLabel">Alignment columns</span><input type="text" id="asrCols" placeholder="785-788 or 120,121"></div>
+          <div class="btnrow"><button class="small primary" id="asrRun">Reconstruct</button><span class="small muted" id="asrStatus"></span></div>
+          <div id="asrResRow" hidden class="sbody0">
+            <div class="fld"><label class="chk"><input type="checkbox" id="asrShow" checked> Show</label><select id="asrMode" title="Label only the nodes whose residues differ from the node before them, or every inner node"><option value="changes">where the residues change</option><option value="all">at every inner node</option></select></div>
+            <div class="btnrow"><button class="small" id="asrCsv">Download CSV</button><button class="small" id="asrClear">Remove</button></div>
+          </div>
+        </div></details>
+        <details class="sect" data-sect="export" open><summary title="Export and styles"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Export and styles</span></summary><div class="sbody">
+          <button class="primary" id="exFigure"><svg class="ic " aria-hidden="true"><use href="#i-image"/></svg>Figure for a paper…</button>
+          <div class="btnrow"><button class="small" id="exSVG">SVG</button><button class="small" id="exPNG">PNG</button><button class="small" id="exNewick">Newick</button><button class="small" id="exPDF">Print / PDF</button></div>
+          <div class="fld1"><span class="k">Saved styles</span><div class="btnrow nowrap"><select id="styleSel" title="Apply a saved style"><option value="">Choose a saved style…</option></select><button class="small iconly" id="styleDel" title="Delete the selected saved style">✕</button></div></div>
+          <button class="small" id="styleSave" title="Save the current look under a name">Save this look as a style…</button>
+        </div></details>
       </div>
     </div>
-    <div class="opts" id="optsFT">
-      <div class="row">
-        <label>Model <select id="ftModel"></select></label>
-        <label><input type="checkbox" id="ftGamma" checked> Gamma rate variation (+G, 20 categories)</label>
-      </div>
+  </aside>
+  <div class="wmain">
+    <div class="card empty" id="treeNoAln" hidden>
+      <svg class="illus" aria-hidden="true"><use href="#i-illus"/></svg>
+      <h3>Align your sequences first</h3>
+      <p>Trees are built from the alignment. Make one in step 2, then come back here, or open a tree made elsewhere.</p>
+      <div class="row"><button class="primary" id="treeGoAln">Go to alignment</button><button id="treeOpenFile2"><svg class="ic" aria-hidden="true"><use href="#i-tree"/></svg>Open a tree file…</button></div>
     </div>
-    <div class="opts" id="optsIQ" hidden>
-      <div class="row">
-        <label>Model <select id="iqModel"></select></label>
-        <label>Branch support <select id="iqBoot"><option value="ufboot" selected>1000 ultrafast bootstraps</option><option value="ufboot_alrt">1000 ultrafast bootstraps + SH-aLRT</option><option value="none">None</option></select></label>
-        <label>Seed <input type="number" id="iqSeed" value="12345" style="width:90px"></label>
-      </div>
-      <div class="small muted" style="margin-top:6px">Tip: keep this tab in front while IQ-TREE runs; browsers may slow down background tabs.</div>
-    </div>
-    <div class="row" style="margin-top:12px">
-      <button class="primary" id="btnBuild"><svg class="ic " aria-hidden="true"><use href="#i-play"/></svg>Build tree</button><button id="btnBuildStop" disabled>Stop</button>
-      <span id="buildStatus"></span>
-    </div>
-    <div class="progress" id="buildProgress"></div>
-    <div class="live" id="livePanel" hidden>
+    <div class="card live" id="livePanel" hidden>
       <div><div class="small muted" style="margin-bottom:4px" id="liveTitle">Progress</div><div id="liveStages"></div></div>
       <div><div class="row between small"><span class="muted" id="liveChartTitle">Log-likelihood (higher is better)</span><b id="liveLnl"></b></div>
         <svg id="liveChart" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Log-likelihood during the tree search"></svg>
         <div class="small muted" id="liveInfo"></div></div>
     </div>
-    <details><summary>Program output</summary><pre class="log" id="buildLog"></pre></details>
-  </div>
-
-  <div class="card" id="runsCard" hidden>
-    <div class="row between"><h2 style="margin:0">Your trees</h2><span class="small muted">Click a tree to show it below.</span></div>
-    <div class="gallery" id="runsBody"></div>
-  </div>
-
-  <div class="card empty" id="treeEmpty" hidden>
-    <svg class="illus" aria-hidden="true"><use href="#i-illus"/></svg>
-    <h3>Your trees will appear here</h3>
-    <p>Pick a method above and click Build tree. Quick takes seconds; Publication takes minutes.</p>
-  </div>
-
-  <div class="card" id="viewCard" hidden>
-    <div class="toolbar">
-      <span class="seg" id="segLayout"><button data-v="rect" class="on">Rectangular</button><button data-v="circular">Circular</button><button data-v="half" title="Half circle with the root at the bottom">Half circle</button><button data-v="unrooted">Unrooted</button></span>
-      <span class="seg" id="segBranch"><button data-v="phylo" class="on">Branch lengths</button><button data-v="clado">Cladogram</button></span>
-      <button class="small" id="vMidpoint" title="Root the tree halfway along its longest path">Midpoint root</button>
-      <button class="small" id="vLadder">Ladderize</button>
-      <button class="small" id="vUndo" disabled>Undo</button>
-      <span class="grow"></span>
-      <span class="seg" title="Zoom (or Ctrl + mouse wheel); drag the tree to move around"><button id="zOut" title="Zoom out" aria-label="Zoom out"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button><button id="zFit" title="Fit to the window" aria-label="Fit"><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg></button><button id="zIn" title="Zoom in" aria-label="Zoom in"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></span>
-      <input type="search" id="vSearch" placeholder="Find sequences…" style="width:170px">
+    <div class="card empty" id="treeEmpty" hidden>
+      <svg class="illus" aria-hidden="true"><use href="#i-illus"/></svg>
+      <h3>Your trees will appear here</h3>
+      <p>Pick a method in the panel on the left and click Build tree. Quick takes seconds; Publication takes minutes.</p>
     </div>
-    <div class="toolbar">
-      <span class="tlabel">Style</span><span class="seg" id="segStyle"><button data-v="publication" class="on">Publication</button><button data-v="presentation">Presentation</button><button data-v="dark">Dark</button></span>
-      <span class="tlabel">Support</span><span class="seg" id="segSupport"><button data-v="dots" class="on">Dots</button><button data-v="numbers">Numbers</button><button data-v="off">Off</button></span>
-      <label title="Filled dot (or bold number) from this value">strong ≥ <input type="number" id="vSupMin" value="95" min="0" max="100" style="width:56px"></label>
-      <label title="Open dot from this value">moderate ≥ <input type="number" id="vSupMid" value="70" min="0" max="100" style="width:56px"></label>
-      <label><input type="checkbox" id="vItalic" checked> Italic species</label>
-      <label><input type="checkbox" id="vAlign"> Line up names</label>
-      <label>Text <input type="range" id="vFont" min="8" max="22" value="12" style="width:80px;vertical-align:middle"></label>
-      <label title="Show branches with lower support as unresolved; only the view changes">Collapse support below <input type="range" id="vContract" min="0" max="100" step="5" value="0" style="width:90px;vertical-align:middle"> <span id="vContractVal">off</span></label>
+    <div class="card" id="viewCard" hidden>
+      <div class="viewbar">
+        <b id="viewTitle" class="vtitle"></b>
+        <span class="grow"></span>
+        <button class="small" id="vUndo" disabled title="Undo the last change to this tree">Undo</button>
+        <span class="seg" title="Zoom (or Ctrl + mouse wheel); drag the tree to move around"><button id="zOut" title="Zoom out" aria-label="Zoom out"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button><button id="zFit" title="Fit to the window" aria-label="Fit"><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg></button><button id="zIn" title="Zoom in" aria-label="Zoom in"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></span>
+        <input type="search" id="vSearch" placeholder="Find sequences…" style="width:180px">
+      </div>
+      <div class="small muted hint">Hover a name to trace it to the root · click a branch to root there · click a node or name for more options · drag to move around a zoomed tree</div>
+      <div id="treeWrap">
+        <div id="treeBox"></div>
+        <div id="minimap" hidden><div id="mmSvg"></div><div id="mmView"></div></div>
+        <div class="pop-tip" id="treeTip" hidden></div>
+      </div>
+      <details><summary>Run details (for your Methods section)</summary><div class="rundetails" id="runDetails"></div></details>
     </div>
-    <div class="toolbar">
-      <span class="tlabel">Branches</span><span class="seg" id="segCurve"><button data-v="straight" class="on">Straight</button><button data-v="curved">Curved</button></span>
-      <span class="tlabel">Clade colour</span><span class="seg" id="segFill" title="How coloured clades are shaded"><button data-v="band" class="on">Bands</button><button data-v="wedge" title="Shade from the root out to the names">Wedges</button></span>
-      <label title="Hide the names for a cleaner overview; hover a dot to see its name"><input type="checkbox" id="vNames" checked> Names</label>
-      <label>Palette <select id="vPalette"><option value="cb">Colour-blind safe</option><option value="vivid">Vibrant</option></select></label>
-      <span class="grow"></span>
-      <button class="small" id="vElegant" title="Half circle, curved branches, coloured clade wedges and no names"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>Elegant look</button>
-      <button class="small" id="vClassic" title="Back to the standard rectangular publication look">Classic look</button>
-    </div>
-    <div class="toolbar">
-      <button class="small" id="vTax" title="Look up the organism and its lineage (domain to species) for every sequence at UniProt or NCBI"><svg class="ic" aria-hidden="true"><use href="#i-tax"/></svg>Get taxonomy</button>
-      <button class="small" id="vMeta">Load groups table…</button><input type="file" id="metaFile" accept=".csv,.tsv,.txt" hidden>
-      <label id="metaColWrap" hidden>Colour by <select id="metaCol"></select></label>
-      <label id="metaNamesWrap" hidden><input type="checkbox" id="vNameColors" checked> Colour names</label>
-      <button class="small" id="vCladeGroups" hidden title="Colour every clade whose sequences all share a group, and name the largest one of each group">Colour clades by group</button>
-      <button class="small" id="vCladeClear" title="Remove all clade colours and clade names from this tree">Remove clade colours</button>
-      <button class="small" id="vMetaClear" hidden>Clear colours</button>
-      <details class="pop" id="colsPop"><summary>Data columns ▾</summary><div class="popbody" id="colsBody"></div></details>
-      <details class="pop" id="alnPop"><summary>Alignment beside tree ▾</summary><div class="popbody">
-        <label class="crow" style="justify-content:flex-start"><input type="checkbox" id="apOn"> Show an alignment window next to the names</label>
-        <div class="crow"><label>Window <select id="apWin"></select></label><label>Width <input type="number" id="apWidth" value="40" min="10" max="200" step="5" style="width:64px"></label></div>
-        <div class="small muted">Rectangular layout only. Colours follow the alignment page. Save motifs there to list them here.</div>
-      </div></details>
-    </div>
-    <div class="toolbar">
-      <span class="small muted">Export:</span>
-      <button class="small" id="exFigure"><svg class="ic " aria-hidden="true"><use href="#i-image"/></svg>Figure…</button>
-      <button class="small" id="exSVG">SVG</button><button class="small" id="exPNG">PNG</button><button class="small" id="exNewick">Newick</button><button class="small" id="exPDF">Print / PDF</button>
-      <span class="grow"></span>
-      <select id="styleSel" title="Apply a saved style"><option value="">Saved styles…</option></select>
-      <button class="small" id="styleSave" title="Save the current look under a name">Save style</button>
-      <button class="small iconly" id="styleDel" title="Delete the selected saved style">✕</button>
-    </div>
-    <div class="small muted" style="margin:-2px 0 8px">Hover a name to trace it to the root · click a branch to root there · click a node or name for more options · drag to move around a zoomed tree · <button class="link help" data-guide="g-branch-support">Reading support values</button> · <button class="link help" data-guide="g-the-root">Rooting</button> · <button class="link help" data-guide="g-changing-the-look">All options</button></div>
-    <div id="treeWrap">
-      <div id="treeBox"></div>
-      <div id="minimap" hidden><div id="mmSvg"></div><div id="mmView"></div></div>
-      <div class="pop-tip" id="treeTip" hidden></div>
-    </div>
-    <details><summary>Run details (for your Methods section)</summary><div class="rundetails" id="runDetails"></div></details>
   </div>
 </section>
 </main>
@@ -624,49 +820,7 @@
 </footer>
 <dialog id="aboutDlg">
   <div class="row between"><h2 style="margin:0;font-size:16px">About &amp; licences</h2><button class="small" id="aboutClose">Close</button></div>
-  <div class="lockup"><svg class="lk lk-light" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 468 120">
-  <g transform="translate(8 8.0) scale(1.625)">
-  <defs><linearGradient id="lkbg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E6F2FF"/></linearGradient></defs>
-  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#lkbg1)" stroke="#CFE3FA" stroke-width="1.2"/>
-  <path d="M32 55L32 49.2Q32 46 28.8 46L20.2 46Q17 46 17 42.8L17 40.2Q17 37 13.8 37L13.2 37Q10 37 10 33.8L10 24M17 37L20.8 37Q24 37 24 33.8L24 17" fill="none" stroke="#0B3D91" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M32 46L37.8 46Q41 46 41 42.8L41 41.2Q41 38 37.8 38L35.2 38Q32 38 32 34.8L32 12.5M41 38L44.8 38Q48 38 48 34.8L48 32.75Q48 30 45.25 30L45.25 30Q42.5 30 42.5 27.25L42.5 17M48 30L51 30Q54 30 54 27L54 24" fill="none" stroke="#2E9BFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="10" cy="24" r="4.3" fill="#19A7CE" stroke="#0B3D91" stroke-width="2.11"/>
-  <circle cx="24" cy="17" r="4.3" fill="#3DDC97" stroke="#0B3D91" stroke-width="2.11"/>
-  <circle cx="32" cy="12.5" r="4.3" fill="#FFD166" stroke="#2E9BFF" stroke-width="2.11"/>
-  <circle cx="42.5" cy="17" r="4.3" fill="#FF9F68" stroke="#2E9BFF" stroke-width="2.11"/>
-  <circle cx="54" cy="24" r="4.3" fill="#FF7AB6" stroke="#2E9BFF" stroke-width="2.11"/>
-  <circle cx="32" cy="55" r="3.44" fill="#0B3D91"/>
-  <circle cx="17" cy="46" r="2.11" fill="#FFFFFF" stroke="#0B3D91" stroke-width="1.7"/>
-  <circle cx="41" cy="46" r="2.11" fill="#FFFFFF" stroke="#2E9BFF" stroke-width="1.7"/>
-  <circle cx="17" cy="37" r="2.11" fill="#FFFFFF" stroke="#0B3D91" stroke-width="1.7"/>
-  <circle cx="41" cy="38" r="2.11" fill="#FFFFFF" stroke="#2E9BFF" stroke-width="1.7"/>
-  <circle cx="48" cy="30" r="2.11" fill="#FFFFFF" stroke="#2E9BFF" stroke-width="1.7"/>
-</g>
-  <path d="M131.82 70H140.46V56.21H148.08C157.79 56.21 163.37 50.4 163.37 42.05C163.37 33.75 157.88 27.8 148.28 27.8H131.82ZM140.46 49.24V34.94H146.66C151.96 34.94 154.45 37.8 154.45 42.05C154.45 46.3 151.96 49.24 146.69 49.24Z M176.83 51.68C176.83 47.49 179.35 45.05 182.98 45.05C186.55 45.05 188.7 47.4 188.7 51.34V70H197.22V49.86C197.22 42.44 192.89 37.94 186.32 37.94C181.62 37.94 178.5 40.26 176.66 44.4V27.8H168.34V70H176.83Z M202.36 81.21C203.57 81.7 205.67 82.06 207.91 82.06C214.25 82.06 217.59 78.86 219.52 73.74L232.97 38.34H224.05L218.5 54.76C217.59 57.48 216.86 60.2 216.21 63.03C215.61 60.23 215.04 57.51 214.19 54.76L208.87 38.34H199.84L211.73 70.08L211.5 71.78C211.14 74.96 208.79 76 205.36 75.07L204.31 74.81Z M245.27 27.8H236.77V70H245.27Z M265.78 70.62C275.3 70.62 281.27 64.05 281.27 54.31C281.27 44.51 275.3 37.94 265.78 37.94C256.24 37.94 250.29 44.51 250.29 54.31C250.29 64.05 256.24 70.62 265.78 70.62ZM265.78 63.94C261.25 63.94 258.96 59.8 258.96 54.28C258.96 48.67 261.25 44.62 265.78 44.62C270.31 44.62 272.64 48.7 272.64 54.28C272.64 59.8 270.31 63.94 265.78 63.94Z" fill="#0A2A66"/>
-  <path d="M302.35 70.62C312.6 70.62 318.64 65.67 318.64 57.99C318.64 50.91 313.14 47.29 306.03 45.64L302.21 44.71C298.64 43.86 295.47 42.53 295.47 39.39C295.47 36.55 297.96 34.51 302.38 34.51C306.71 34.51 309.4 36.47 309.72 39.84H318.07C317.93 32.42 311.81 27.24 302.47 27.24C293.29 27.24 286.61 32.33 286.61 39.95C286.61 46.1 290.88 49.69 298.02 51.42L302.66 52.58C307.25 53.72 309.94 55.05 309.94 57.94C309.94 61.14 306.88 63.32 302.27 63.32C297.6 63.32 294.17 61.19 293.89 56.92H285.47C285.73 65.89 292.21 70.62 302.35 70.62Z M338.1 70.62C345.46 70.62 350.51 67.2 352.06 61.93L344.36 60.48C343.45 62.92 341.22 64.22 338.24 64.22C333.97 64.22 331.08 61.56 330.88 56.38H352.54V54C352.54 43.18 345.95 37.94 337.68 37.94C328.42 37.94 322.47 44.57 322.47 54.34C322.47 64.34 328.42 70.62 338.1 70.62ZM330.94 51.05C331.28 47.15 333.71 44.34 337.76 44.34C341.7 44.34 343.94 46.92 344.36 51.05Z M365.98 51.68C365.98 47.49 368.5 45.05 372.12 45.05C375.69 45.05 377.84 47.4 377.84 51.34V70H386.34V49.86C386.34 42.44 382.03 37.94 375.46 37.94C370.59 37.94 367.39 40.46 365.61 44.88L365.49 38.34H357.48V70H365.98Z M405.29 70.62C413.59 70.62 419.45 66.46 419.45 60.23C419.45 55.73 416.51 52.92 410.39 51.68L404.7 50.54C401.7 49.92 400.62 48.82 400.62 47.23C400.62 45.33 402.77 44.03 405.55 44.03C408.63 44.03 410.42 45.56 411.1 47.71L418.63 46.38C417.44 41.23 412.94 37.94 405.43 37.94C397.42 37.94 392.12 41.68 392.12 47.77C392.12 52.5 395.13 55.5 401.24 56.75L406.71 57.88C409.48 58.45 410.79 59.46 410.79 61.14C410.79 63.03 408.78 64.39 405.55 64.39C402.06 64.39 400.03 62.95 399.2 59.97L391.3 61.33C392.41 67.22 397.65 70.62 405.29 70.62Z M438.63 70.62C446 70.62 451.04 67.2 452.6 61.93L444.89 60.48C443.99 62.92 441.75 64.22 438.78 64.22C434.5 64.22 431.61 61.56 431.41 56.38H453.08V54C453.08 43.18 446.48 37.94 438.21 37.94C428.95 37.94 423 44.57 423 54.34C423 64.34 428.95 70.62 438.63 70.62ZM431.47 51.05C431.81 47.15 434.24 44.34 438.29 44.34C442.23 44.34 444.47 46.92 444.89 51.05Z" fill="#1565C0"/>
-  <path d="M131.38 101H133.59L134.51 98.21H138.73L139.69 101H141.91L137.88 89.72H135.31ZM135.05 96.58 135.53 95.14C135.84 94.14 136.18 92.87 136.58 91.3C136.99 92.86 137.35 94.11 137.68 95.14L138.17 96.58Z M145.58 101H152.58V99.3H147.6V89.72H145.58Z M158.54 89.72H156.52V101H158.54Z M167.84 101.15C170.63 101.15 172.63 99.36 172.63 96.46V95.1H168.06V96.69H170.67C170.63 98.31 169.55 99.34 167.85 99.34C165.95 99.34 164.65 97.91 164.65 95.36C164.65 92.8 165.98 91.38 167.81 91.38C169.18 91.38 170.1 92.12 170.46 93.33H172.53C172.18 91.11 170.27 89.57 167.78 89.57C164.83 89.57 162.62 91.74 162.62 95.38C162.62 98.94 164.73 101.15 167.84 101.15Z M176.76 101H178.82V95.4C178.82 94.77 178.75 93.58 178.67 92.19C179.43 93.66 179.85 94.46 180.44 95.41L183.96 101H186.26V89.72H184.2V95.64C184.2 96.33 184.25 97.47 184.33 98.56C183.83 97.44 183.34 96.58 182.94 95.94L179.04 89.72H176.76Z M192.03 101.13C192.71 101.13 193.25 100.6 193.25 99.92C193.25 99.24 192.71 98.71 192.03 98.71C191.35 98.71 190.82 99.24 190.82 99.92C190.82 100.6 191.35 101.13 192.03 101.13Z   M208.88 101H211.09L212.02 98.21H216.23L217.19 101H219.41L215.39 89.72H212.82ZM212.55 96.58 213.03 95.14C213.34 94.14 213.68 92.87 214.08 91.3C214.5 92.86 214.86 94.11 215.19 95.14L215.68 96.58Z M223.09 101H225.15V95.4C225.15 94.77 225.08 93.58 225 92.19C225.76 93.66 226.18 94.46 226.77 95.41L230.29 101H232.59V89.72H230.54V95.64C230.54 96.33 230.58 97.47 230.66 98.56C230.16 97.44 229.67 96.58 229.27 95.94L225.37 89.72H223.09Z M236.27 101H238.48L239.4 98.21H243.62L244.58 101H246.8L242.77 89.72H240.21ZM239.94 96.58 240.42 95.14C240.73 94.14 241.07 92.87 241.47 91.3C241.89 92.86 242.24 94.11 242.57 95.14L243.07 96.58Z M250.47 101H257.47V99.3H252.49V89.72H250.47Z M263.75 101H265.77V96.63L269.88 89.72H267.54L265.56 93.28C265.27 93.82 265.02 94.3 264.77 94.95C264.52 94.32 264.27 93.83 263.96 93.28L261.95 89.72H259.58L263.75 96.63Z M273.34 101H281.67V99.3H277.97C277.22 99.3 276.46 99.3 275.7 99.33C276.16 98.79 276.6 98.24 276.99 97.69L281.64 90.99V89.72H273.31V91.43H277.08C277.81 91.43 278.55 91.43 279.27 91.39C278.85 91.9 278.43 92.42 278.07 92.93L273.34 99.74Z M285.85 101H293.21V99.3H287.87V96.15H292.78V94.47H287.87V91.43H293.18V89.72H285.85Z M298.74 101.13C299.42 101.13 299.95 100.6 299.95 99.92C299.95 99.24 299.42 98.71 298.74 98.71C298.05 98.71 297.53 99.24 297.53 99.92C297.53 100.6 298.05 101.13 298.74 101.13Z   M319.61 101H322.17L326.12 89.72H323.91L321.97 95.58C321.65 96.59 321.31 97.82 320.9 99.39C320.49 97.84 320.13 96.58 319.81 95.58L317.81 89.72H315.59Z M331.82 89.72H329.8V101H331.82Z M340.22 101.17C342.91 101.17 344.48 99.82 344.48 97.84C344.48 95.87 342.84 95 341.17 94.6L340.12 94.32C339.2 94.1 338.19 93.72 338.19 92.77C338.19 91.92 338.97 91.29 340.24 91.29C341.46 91.29 342.27 91.85 342.37 92.81H344.33C344.28 90.93 342.67 89.57 340.27 89.57C337.91 89.57 336.15 90.9 336.15 92.89C336.15 94.48 337.26 95.44 339.15 95.92L340.43 96.25C341.65 96.57 342.46 96.94 342.46 97.82C342.46 98.79 341.53 99.45 340.2 99.45C338.93 99.45 337.92 98.87 337.83 97.69H335.84C335.93 99.91 337.59 101.17 340.22 101.17Z M353.08 101.17C355.83 101.17 357.65 99.5 357.65 97.09V89.72H355.63V96.92C355.63 98.34 354.64 99.36 353.08 99.36C351.52 99.36 350.53 98.34 350.53 96.92V89.72H348.51V97.09C348.51 99.5 350.32 101.17 353.08 101.17Z M361.02 101H363.23L364.16 98.21H368.37L369.33 101H371.55L367.53 89.72H364.96ZM364.69 96.58 365.17 95.14C365.48 94.14 365.82 92.87 366.22 91.3C366.64 92.86 367 94.11 367.33 95.14L367.82 96.58Z M375.23 101H382.23V99.3H377.25V89.72H375.23Z M388.18 89.72H386.16V101H388.18Z M392.4 101H400.73V99.3H397.03C396.27 99.3 395.51 99.3 394.76 99.33C395.21 98.79 395.66 98.24 396.04 97.69L400.69 90.99V89.72H392.37V91.43H396.13C396.87 91.43 397.6 91.43 398.33 91.39C397.91 91.9 397.49 92.42 397.13 92.93L392.4 99.74Z M404.9 101H412.26V99.3H406.93V96.15H411.84V94.47H406.93V91.43H412.23V89.72H404.9Z M417.79 101.13C418.47 101.13 419.01 100.6 419.01 99.92C419.01 99.24 418.47 98.71 417.79 98.71C417.11 98.71 416.58 99.24 416.58 99.92C416.58 100.6 417.11 101.13 417.79 101.13Z" fill="#4A6286"/>
-</svg><svg class="lk lk-dark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 468 120">
-  <g transform="translate(8 8.0) scale(1.625)">
-  <defs><linearGradient id="lkbg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E6F2FF"/></linearGradient></defs>
-  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#lkbg2)" stroke="#CFE3FA" stroke-width="1.2"/>
-  <path d="M32 55L32 49.2Q32 46 28.8 46L20.2 46Q17 46 17 42.8L17 40.2Q17 37 13.8 37L13.2 37Q10 37 10 33.8L10 24M17 37L20.8 37Q24 37 24 33.8L24 17" fill="none" stroke="#0B3D91" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M32 46L37.8 46Q41 46 41 42.8L41 41.2Q41 38 37.8 38L35.2 38Q32 38 32 34.8L32 12.5M41 38L44.8 38Q48 38 48 34.8L48 32.75Q48 30 45.25 30L45.25 30Q42.5 30 42.5 27.25L42.5 17M48 30L51 30Q54 30 54 27L54 24" fill="none" stroke="#2E9BFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="10" cy="24" r="4.3" fill="#19A7CE" stroke="#0B3D91" stroke-width="2.11"/>
-  <circle cx="24" cy="17" r="4.3" fill="#3DDC97" stroke="#0B3D91" stroke-width="2.11"/>
-  <circle cx="32" cy="12.5" r="4.3" fill="#FFD166" stroke="#2E9BFF" stroke-width="2.11"/>
-  <circle cx="42.5" cy="17" r="4.3" fill="#FF9F68" stroke="#2E9BFF" stroke-width="2.11"/>
-  <circle cx="54" cy="24" r="4.3" fill="#FF7AB6" stroke="#2E9BFF" stroke-width="2.11"/>
-  <circle cx="32" cy="55" r="3.44" fill="#0B3D91"/>
-  <circle cx="17" cy="46" r="2.11" fill="#FFFFFF" stroke="#0B3D91" stroke-width="1.7"/>
-  <circle cx="41" cy="46" r="2.11" fill="#FFFFFF" stroke="#2E9BFF" stroke-width="1.7"/>
-  <circle cx="17" cy="37" r="2.11" fill="#FFFFFF" stroke="#0B3D91" stroke-width="1.7"/>
-  <circle cx="41" cy="38" r="2.11" fill="#FFFFFF" stroke="#2E9BFF" stroke-width="1.7"/>
-  <circle cx="48" cy="30" r="2.11" fill="#FFFFFF" stroke="#2E9BFF" stroke-width="1.7"/>
-</g>
-  <path d="M131.82 70H140.46V56.21H148.08C157.79 56.21 163.37 50.4 163.37 42.05C163.37 33.75 157.88 27.8 148.28 27.8H131.82ZM140.46 49.24V34.94H146.66C151.96 34.94 154.45 37.8 154.45 42.05C154.45 46.3 151.96 49.24 146.69 49.24Z M176.83 51.68C176.83 47.49 179.35 45.05 182.98 45.05C186.55 45.05 188.7 47.4 188.7 51.34V70H197.22V49.86C197.22 42.44 192.89 37.94 186.32 37.94C181.62 37.94 178.5 40.26 176.66 44.4V27.8H168.34V70H176.83Z M202.36 81.21C203.57 81.7 205.67 82.06 207.91 82.06C214.25 82.06 217.59 78.86 219.52 73.74L232.97 38.34H224.05L218.5 54.76C217.59 57.48 216.86 60.2 216.21 63.03C215.61 60.23 215.04 57.51 214.19 54.76L208.87 38.34H199.84L211.73 70.08L211.5 71.78C211.14 74.96 208.79 76 205.36 75.07L204.31 74.81Z M245.27 27.8H236.77V70H245.27Z M265.78 70.62C275.3 70.62 281.27 64.05 281.27 54.31C281.27 44.51 275.3 37.94 265.78 37.94C256.24 37.94 250.29 44.51 250.29 54.31C250.29 64.05 256.24 70.62 265.78 70.62ZM265.78 63.94C261.25 63.94 258.96 59.8 258.96 54.28C258.96 48.67 261.25 44.62 265.78 44.62C270.31 44.62 272.64 48.7 272.64 54.28C272.64 59.8 270.31 63.94 265.78 63.94Z" fill="#FFFFFF"/>
-  <path d="M302.35 70.62C312.6 70.62 318.64 65.67 318.64 57.99C318.64 50.91 313.14 47.29 306.03 45.64L302.21 44.71C298.64 43.86 295.47 42.53 295.47 39.39C295.47 36.55 297.96 34.51 302.38 34.51C306.71 34.51 309.4 36.47 309.72 39.84H318.07C317.93 32.42 311.81 27.24 302.47 27.24C293.29 27.24 286.61 32.33 286.61 39.95C286.61 46.1 290.88 49.69 298.02 51.42L302.66 52.58C307.25 53.72 309.94 55.05 309.94 57.94C309.94 61.14 306.88 63.32 302.27 63.32C297.6 63.32 294.17 61.19 293.89 56.92H285.47C285.73 65.89 292.21 70.62 302.35 70.62Z M338.1 70.62C345.46 70.62 350.51 67.2 352.06 61.93L344.36 60.48C343.45 62.92 341.22 64.22 338.24 64.22C333.97 64.22 331.08 61.56 330.88 56.38H352.54V54C352.54 43.18 345.95 37.94 337.68 37.94C328.42 37.94 322.47 44.57 322.47 54.34C322.47 64.34 328.42 70.62 338.1 70.62ZM330.94 51.05C331.28 47.15 333.71 44.34 337.76 44.34C341.7 44.34 343.94 46.92 344.36 51.05Z M365.98 51.68C365.98 47.49 368.5 45.05 372.12 45.05C375.69 45.05 377.84 47.4 377.84 51.34V70H386.34V49.86C386.34 42.44 382.03 37.94 375.46 37.94C370.59 37.94 367.39 40.46 365.61 44.88L365.49 38.34H357.48V70H365.98Z M405.29 70.62C413.59 70.62 419.45 66.46 419.45 60.23C419.45 55.73 416.51 52.92 410.39 51.68L404.7 50.54C401.7 49.92 400.62 48.82 400.62 47.23C400.62 45.33 402.77 44.03 405.55 44.03C408.63 44.03 410.42 45.56 411.1 47.71L418.63 46.38C417.44 41.23 412.94 37.94 405.43 37.94C397.42 37.94 392.12 41.68 392.12 47.77C392.12 52.5 395.13 55.5 401.24 56.75L406.71 57.88C409.48 58.45 410.79 59.46 410.79 61.14C410.79 63.03 408.78 64.39 405.55 64.39C402.06 64.39 400.03 62.95 399.2 59.97L391.3 61.33C392.41 67.22 397.65 70.62 405.29 70.62Z M438.63 70.62C446 70.62 451.04 67.2 452.6 61.93L444.89 60.48C443.99 62.92 441.75 64.22 438.78 64.22C434.5 64.22 431.61 61.56 431.41 56.38H453.08V54C453.08 43.18 446.48 37.94 438.21 37.94C428.95 37.94 423 44.57 423 54.34C423 64.34 428.95 70.62 438.63 70.62ZM431.47 51.05C431.81 47.15 434.24 44.34 438.29 44.34C442.23 44.34 444.47 46.92 444.89 51.05Z" fill="#7CC4FF"/>
-  <path d="M131.38 101H133.59L134.51 98.21H138.73L139.69 101H141.91L137.88 89.72H135.31ZM135.05 96.58 135.53 95.14C135.84 94.14 136.18 92.87 136.58 91.3C136.99 92.86 137.35 94.11 137.68 95.14L138.17 96.58Z M145.58 101H152.58V99.3H147.6V89.72H145.58Z M158.54 89.72H156.52V101H158.54Z M167.84 101.15C170.63 101.15 172.63 99.36 172.63 96.46V95.1H168.06V96.69H170.67C170.63 98.31 169.55 99.34 167.85 99.34C165.95 99.34 164.65 97.91 164.65 95.36C164.65 92.8 165.98 91.38 167.81 91.38C169.18 91.38 170.1 92.12 170.46 93.33H172.53C172.18 91.11 170.27 89.57 167.78 89.57C164.83 89.57 162.62 91.74 162.62 95.38C162.62 98.94 164.73 101.15 167.84 101.15Z M176.76 101H178.82V95.4C178.82 94.77 178.75 93.58 178.67 92.19C179.43 93.66 179.85 94.46 180.44 95.41L183.96 101H186.26V89.72H184.2V95.64C184.2 96.33 184.25 97.47 184.33 98.56C183.83 97.44 183.34 96.58 182.94 95.94L179.04 89.72H176.76Z M192.03 101.13C192.71 101.13 193.25 100.6 193.25 99.92C193.25 99.24 192.71 98.71 192.03 98.71C191.35 98.71 190.82 99.24 190.82 99.92C190.82 100.6 191.35 101.13 192.03 101.13Z   M208.88 101H211.09L212.02 98.21H216.23L217.19 101H219.41L215.39 89.72H212.82ZM212.55 96.58 213.03 95.14C213.34 94.14 213.68 92.87 214.08 91.3C214.5 92.86 214.86 94.11 215.19 95.14L215.68 96.58Z M223.09 101H225.15V95.4C225.15 94.77 225.08 93.58 225 92.19C225.76 93.66 226.18 94.46 226.77 95.41L230.29 101H232.59V89.72H230.54V95.64C230.54 96.33 230.58 97.47 230.66 98.56C230.16 97.44 229.67 96.58 229.27 95.94L225.37 89.72H223.09Z M236.27 101H238.48L239.4 98.21H243.62L244.58 101H246.8L242.77 89.72H240.21ZM239.94 96.58 240.42 95.14C240.73 94.14 241.07 92.87 241.47 91.3C241.89 92.86 242.24 94.11 242.57 95.14L243.07 96.58Z M250.47 101H257.47V99.3H252.49V89.72H250.47Z M263.75 101H265.77V96.63L269.88 89.72H267.54L265.56 93.28C265.27 93.82 265.02 94.3 264.77 94.95C264.52 94.32 264.27 93.83 263.96 93.28L261.95 89.72H259.58L263.75 96.63Z M273.34 101H281.67V99.3H277.97C277.22 99.3 276.46 99.3 275.7 99.33C276.16 98.79 276.6 98.24 276.99 97.69L281.64 90.99V89.72H273.31V91.43H277.08C277.81 91.43 278.55 91.43 279.27 91.39C278.85 91.9 278.43 92.42 278.07 92.93L273.34 99.74Z M285.85 101H293.21V99.3H287.87V96.15H292.78V94.47H287.87V91.43H293.18V89.72H285.85Z M298.74 101.13C299.42 101.13 299.95 100.6 299.95 99.92C299.95 99.24 299.42 98.71 298.74 98.71C298.05 98.71 297.53 99.24 297.53 99.92C297.53 100.6 298.05 101.13 298.74 101.13Z   M319.61 101H322.17L326.12 89.72H323.91L321.97 95.58C321.65 96.59 321.31 97.82 320.9 99.39C320.49 97.84 320.13 96.58 319.81 95.58L317.81 89.72H315.59Z M331.82 89.72H329.8V101H331.82Z M340.22 101.17C342.91 101.17 344.48 99.82 344.48 97.84C344.48 95.87 342.84 95 341.17 94.6L340.12 94.32C339.2 94.1 338.19 93.72 338.19 92.77C338.19 91.92 338.97 91.29 340.24 91.29C341.46 91.29 342.27 91.85 342.37 92.81H344.33C344.28 90.93 342.67 89.57 340.27 89.57C337.91 89.57 336.15 90.9 336.15 92.89C336.15 94.48 337.26 95.44 339.15 95.92L340.43 96.25C341.65 96.57 342.46 96.94 342.46 97.82C342.46 98.79 341.53 99.45 340.2 99.45C338.93 99.45 337.92 98.87 337.83 97.69H335.84C335.93 99.91 337.59 101.17 340.22 101.17Z M353.08 101.17C355.83 101.17 357.65 99.5 357.65 97.09V89.72H355.63V96.92C355.63 98.34 354.64 99.36 353.08 99.36C351.52 99.36 350.53 98.34 350.53 96.92V89.72H348.51V97.09C348.51 99.5 350.32 101.17 353.08 101.17Z M361.02 101H363.23L364.16 98.21H368.37L369.33 101H371.55L367.53 89.72H364.96ZM364.69 96.58 365.17 95.14C365.48 94.14 365.82 92.87 366.22 91.3C366.64 92.86 367 94.11 367.33 95.14L367.82 96.58Z M375.23 101H382.23V99.3H377.25V89.72H375.23Z M388.18 89.72H386.16V101H388.18Z M392.4 101H400.73V99.3H397.03C396.27 99.3 395.51 99.3 394.76 99.33C395.21 98.79 395.66 98.24 396.04 97.69L400.69 90.99V89.72H392.37V91.43H396.13C396.87 91.43 397.6 91.43 398.33 91.39C397.91 91.9 397.49 92.42 397.13 92.93L392.4 99.74Z M404.9 101H412.26V99.3H406.93V96.15H411.84V94.47H406.93V91.43H412.23V89.72H404.9Z M417.79 101.13C418.47 101.13 419.01 100.6 419.01 99.92C419.01 99.24 418.47 98.71 417.79 98.71C417.11 98.71 416.58 99.24 416.58 99.92C416.58 100.6 417.11 101.13 417.79 101.13Z" fill="#A9C3E0"/>
-</svg></div>
+  <div class="lockup">__LOGO_LOCKUPS_2__</div>
   <pre id="aboutText"></pre>
 </dialog>
 

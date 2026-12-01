@@ -1,6 +1,6 @@
 # Tests used during development
 
-Not needed to use or rebuild the app. These scripts drive the app in a headless
+Not needed to use or rebuild the app. The older scripts open the app as `PhyloSense.html#seqs`, which skips the Home screen, and (since 2.2) open every category of the side panels before the page loads, so all controls are on screen. These scripts drive the app in a headless
 Chrome (Python + Playwright) or test the tree code directly (Node.js):
 
 | Script | What it checks |
@@ -19,6 +19,12 @@ Chrome (Python + Playwright) or test the tree code directly (Node.js):
 | `guidetest.py` | The guide: contents, find, help links, light and dark |
 | `pwatest.py` | The GitHub folder served from a local web server: manifest, offline service worker, icons (start `python -m http.server 8765` in `dist/PhyloSense-github` first) |
 | `screens.py` | The screenshots used in the GitHub README (needs internet) |
+| `v21a.py` | 2.1: `.phylosense` sessions (save, New, open), autosave and recent sessions after a reload, opening Newick and Nexus trees, protein domains (needs internet) and ancestral residues |
+| `v21b.py` | 2.1: IQ-TREE searches side by side (ModelFinder once, then several searches; fixed model), the cores note, ancestral-residue label modes and the left margin |
+| `v21c.py` | 2.1: BLAST with the EMBL-EBI and UniProt replies simulated (hit table, filters, one per species, adding hits and the query), the logo and Home screen, one-click theme |
+| `v21d.py` | 2.1 on the web version (same local server as `pwatest.py`): file handlers in the manifest, install card, dark mode |
+| `v22a.py` | 2.2: several sessions in tabs, an alignment and a FastTree build that carry on while another session is shown, closing tabs, saving as `.phylosense` and as a double-click `.html` file, opening both (also by opening the `.html` file directly), recent sessions |
+| `v22b.py` | 2.2: a BLAST search that finishes in the background (EMBL-EBI and UniProt replies simulated), and a quick job (adding hits) that keeps the session shown until it ends |
 
 They contain folder paths of the build computer and use reference results made
 there with the normal programs, so they need adjusting before they run elsewhere.

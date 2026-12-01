@@ -147,18 +147,13 @@ def lockup(mark_svg_inner, dark=False, tagline=True, w=None):
 def inner(svg):  # the content of an <svg> element
     return svg.split(">", 1)[1].rsplit("</svg>", 1)[0]
 
-files = {                                   # main logo: the circuit-style tree; alternative: the fan tree
+files = {                                   # one logo everywhere: the circuit-style tree with five coloured pads
     "logo-mark.svg": mark_b(),
-    "logo-mark-small.svg": mark_b_small(),
-    "logo-mark-mono.svg": mark_b_mono(),
+    "logo-mark-small.svg": mark_b(),        # the same mark for favicons and small icons (2.2: no simplified version)
     "icon-maskable.svg": mark_b_maskable(),
-    "logo-alt-fan-mark.svg": mark_a(),
-    "logo-alt-fan-mark-small.svg": mark_a(simple=True),
 }
 files["logo.svg"] = lockup(inner(files["logo-mark.svg"]))
 files["logo-dark.svg"] = lockup(inner(files["logo-mark.svg"]), dark=True)
-files["logo-alt-fan.svg"] = lockup(inner(files["logo-alt-fan-mark.svg"]))
-files["logo-alt-fan-dark.svg"] = lockup(inner(files["logo-alt-fan-mark.svg"]), dark=True)
 for n, t in files.items():
     (OUT / n).write_text(t)
 print("wrote", ", ".join(files))

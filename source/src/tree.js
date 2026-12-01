@@ -46,6 +46,7 @@
     }
     const t = node();
     if (i < s.length && s.slice(i).trim() !== '') throw new Error('Newick: unexpected text at position ' + i);
+    if (t.support != null) t.rootLabel = t.support;
     t.len = 0; t.support = null;
     return t;
   }
@@ -260,6 +261,13 @@
     if (tree.children.length === 2 && tree.children[0].support != null && tree.children[0].support === tree.children[1].support) tree.children[1]._skipSup = true;
     const dotR = Math.max(2.2, fs * 0.24);
     const out = [];
+    let parentOf = null;
+    function nodeNote(n, x, y, dx, dy, anchor) {               // e.g. ancestral residues at chosen positions
+      if (!opts.nodeText || !n.children.length || n.collapsed) return;
+      if (!parentOf) { parentOf = new Map(); (function walk(m) { for (const c of m.children) { parentOf.set(c, m); walk(c); } })(tree); }
+      const t = opts.nodeText(n, parentOf.get(n) || null); if (!t || !t.text) return;
+      out.push(`<text x="${PT(x + dx)}" y="${PT(y + dy)}" text-anchor="${anchor}" font-size="${PT(fs * 0.82)}" font-family="Consolas, Menlo, monospace" font-weight="700" fill="${t.color || th.ink}" stroke="${th.bg}" stroke-width="3" paint-order="stroke" class="asr" pointer-events="none">${esc(t.text)}</text>`);
+    }
     function supMark(n, x, y, dx, dy, anchor, dense) {
       if (supMode === 'off' || n === tree || !n.children.length || n.collapsed || n._skipSup) return;
       const v = supportValue(n, scale); if (v == null) return;
@@ -273,7 +281,7 @@
     }
     // ---- data columns ----
     const allLeaves = leaves(tree);
-    const cols = (opts.columns || []).filter((c) => c && (layout !== 'unrooted') && !(c.type === 'aln' && layout !== 'rect')).map((c) => Object.assign({}, c));
+    const cols = (opts.columns || []).filter((c) => c && (layout !== 'unrooted') && !((c.type === 'aln' || c.type === 'domains') && layout !== 'rect')).map((c) => Object.assign({}, c));
     const cellW = Math.max(4, fs * 0.66);
     for (const c of cols) {
       if (c.type === 'bar' || c.type === 'heat') {
@@ -282,10 +290,10 @@
         if (c.type === 'bar') c.min = Math.min(0, c.min);
         if (c.max === c.min) c.max = c.min + 1;
       }
-      c.w = c.type === 'strip' ? Math.round(fs * 1.1) : c.type === 'heat' ? Math.round(fs * 1.4) : c.type === 'bar' ? Math.round(fs * 6) : c.type === 'aln' ? Math.ceil((c.width || 40) * cellW) : 0;
+      c.w = c.type === 'strip' ? Math.round(fs * 1.1) : c.type === 'heat' ? Math.round(fs * 1.4) : c.type === 'bar' ? Math.round(fs * 6) : c.type === 'aln' ? Math.ceil((c.width || 40) * cellW) : c.type === 'domains' ? Math.round(c.width || fs * 20) : 0;
     }
     // the slanted title of the column before the alignment window needs room
-    cols.forEach((c, i) => { c.gap = c.type === 'aln' && i > 0 && cols[i - 1].title ? Math.min(fs * 6, String(cols[i - 1].title).length * fs * 0.8 * 0.6 * 0.64) : 0; });
+    cols.forEach((c, i) => { c.gap = (c.type === 'aln' || c.type === 'domains') && i > 0 && cols[i - 1].title ? Math.min(fs * 6, String(cols[i - 1].title).length * fs * 0.8 * 0.6 * 0.64) : 0; });
     const colsW = cols.reduce((a, c) => a + c.gap + c.w + 6, 0);
     const heatCol = (t) => mix(th.heat[0], th.heat[1], t);
     const collapsedColor = (n, c) => { const cs = leaves(n).map((l) => c.color(l)); return cs.every((x) => x && x === cs[0]) ? cs[0] : null; };
@@ -298,13 +306,17 @@
     for (const c of cols) {
       if (c.type === 'strip' && c.legend && c.legend.length && c.title !== opts.legendTitle) blocks.push({ title: c.title, items: c.legend });
       if (c.type === 'heat') blocks.push({ title: c.title, gradient: [c.min, c.max] });
+      if (c.type === 'domains' && c.legend && c.legend.length) blocks.push({ title: c.title, items: c.legend });
     }
     if (supMode === 'dots' && allNodesVisible(tree).some((n) => n.support != null && n.children.length)) blocks.push({ title: 'Support', dots: true });
+    for (const b of opts.extraLegend || []) blocks.push(b);
     if (opts.showLegend === false) blocks.length = 0;
     const fmtNum = (v) => (Math.abs(v) >= 100 ? Math.round(v) : Math.abs(v) >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
-    const blockText = (b) => [b.title || '', ...(b.items || []).map((i) => i.label + '   '), b.dots ? `≥ ${sMid} and < ${sMin}   ` : '', b.gradient ? `${fmtNum(b.gradient[0])} – ${fmtNum(b.gradient[1])}   ` : ''];
+    // long legend entries (such as Pfam domain names) are wrapped onto several lines, so the legend stays narrow
+    for (const b of blocks) { b.titleLines = b.title ? wrapWords(b.title, LEGEND_CHARS) : []; for (const it of b.items || []) it.lines = wrapWords(it.label, LEGEND_CHARS); }
+    const blockText = (b) => [...b.titleLines, ...(b.items || []).flatMap((i) => i.lines.map((l) => l + '   ')), b.dots ? `≥ ${sMid} and < ${sMin}   ` : '', b.gradient ? `${fmtNum(b.gradient[0])} – ${fmtNum(b.gradient[1])}   ` : ''];
     const legendW = blocks.length ? 26 + Math.max(...blocks.flatMap(blockText).map((t) => String(t).length)) * charW : 0;
-    const legendH = blocks.reduce((h, b) => h + (b.title ? fs * 0.4 : 0) + (b.items ? b.items.length * fs * 1.45 : 0) + (b.dots ? fs * 2.9 : 0) + (b.gradient ? fs * 2.2 : 0) + fs * 2, 0);
+    const legendH = blocks.reduce((h, b) => h + (b.title ? fs * 0.4 + (b.titleLines.length - 1) * fs * 1.2 : 0) + (b.items ? b.items.reduce((a, it) => a + fs * 1.45 + (it.lines.length - 1) * fs * 1.15, 0) : 0) + (b.dots ? fs * 2.9 : 0) + (b.gradient ? fs * 2.2 : 0) + fs * 2, 0);
     const titleH = opts.title ? fs * 2.1 : 0;
     let W, H, cx = 0, cy = 0, R0 = 0, dense = false;
     const P = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
@@ -383,6 +395,7 @@
             draw(c);
           }
           supMark(n, x, y, 0, -3, 'middle', dense);
+          nodeNote(n, x, y, 0, fs * 1.05, 'middle');
           if (inter) out.push(`<circle cx="${PT(x)}" cy="${PT(y)}" r="5" fill="transparent" class="hit"${kAttr(n)}/>`);
         } else {
           const deg = n._a * 180 / Math.PI, flip = Math.cos(n._a) < 0;
@@ -540,6 +553,7 @@
             draw(c);
           }
           supMark(n, x, y, 3, -3, 'start', dense);
+          nodeNote(n, x, y, 3, fs * 1.05, 'start');
           if (inter) out.push(`<circle cx="${PT(x)}" cy="${PT(y)}" r="5" fill="transparent" class="hit"${kAttr(n)}/>`);
         } else {
           if (n.collapsed) {
@@ -560,17 +574,22 @@
     } else {
       // ---- rectangular ----
       const rowH = Math.max(fs * 1.45, 10);
-      const hdr = cols.length ? Math.min(110, Math.max(...cols.map((c) => (c.type === 'aln' ? fs * 1.6 : String(c.title || '').length * fs * 0.48 * 0.72))) + 12) : 0;
+      const hdr = cols.length ? Math.min(110, Math.max(...cols.map((c) => (c.type === 'aln' || c.type === 'domains' ? fs * 1.6 : String(c.title || '').length * fs * 0.48 * 0.72))) + 12) : 0;
       const padT = 12 + titleH + hdr;
       const labelW = showNames ? maxLabel * charW : 0;
+      let padL = 10;
+      if (opts.nodeText) for (const n of allNodesVisible(tree)) {
+        if (!n.children.length || n.collapsed) continue;
+        const t = opts.nodeText(n, null); if (t && t.text) padL = Math.max(padL, t.text.length * fs * 0.82 * 0.62 + 6);
+      }
       W = Math.max(opts.width || 900, opts.minWidth ?? 320);
       const right = 6 + labelW + 12 + (colsW ? colsW + 4 : 0) + (bracketW ? bracketW + 6 : 0) + (legendW ? legendW + 14 : 0);
-      const plotW = Math.max(60, (opts.width || 900) * 0.25, W - 10 - right - 4);
-      W = Math.max(W, 10 + plotW + right + 4);              // names, columns and legend never overlap: the drawing widens
+      const plotW = Math.max(60, (opts.width || 900) * 0.25, W - padL - right - 4);
+      W = Math.max(W, padL + plotW + right + 4);              // names, columns and legend never overlap: the drawing widens
       H = Math.max(padT + nTips * rowH + (scaleOn ? 34 : 14), padT + legendH + 14);
-      const xOf = (n) => 10 + (phylo ? (maxDepth ? n._d / maxDepth : 0) : (maxLevel ? n._lv / maxLevel : 0)) * plotW;
-      const xEnd = (n) => (n.collapsed ? (phylo ? 10 + (maxDepth ? n._cd / maxDepth : 0) * plotW : 10 + plotW) : xOf(n));
-      const labelX0 = 10 + plotW + 6, colsX0 = labelX0 + labelW + 12;
+      const xOf = (n) => padL + (phylo ? (maxDepth ? n._d / maxDepth : 0) : (maxLevel ? n._lv / maxLevel : 0)) * plotW;
+      const xEnd = (n) => (n.collapsed ? (phylo ? padL + (maxDepth ? n._cd / maxDepth : 0) * plotW : padL + plotW) : xOf(n));
+      const labelX0 = padL + plotW + 6, colsX0 = labelX0 + labelW + 12;
       let k = 0;
       (function place(n) {
         if (!n.children.length || n.collapsed) { n._y = padT + rowH / 2 + k++ * rowH; n._t0 = n._t1 = n._y; return; }
@@ -589,7 +608,7 @@
         const x = xOf(n), y = n._y;
         geo.set(n, { x: n.children.length && !n.collapsed ? x : xEnd(n), y, x0: x });
         if (n.children.length && !n.collapsed) {
-          const ys = n.children.map((c) => c._y), dd = PT((x - 10) / plotW);
+          const ys = n.children.map((c) => c._y), dd = PT((x - padL) / plotW);
           if (!curved) out.push(`<path d="M${PT(x)} ${PT(Math.min(...ys))}V${PT(Math.max(...ys))}" stroke="${branchCol(n)}" stroke-width="${lw}" fill="none" stroke-linecap="square" class="vc" data-d="${dd}"/>`);
           for (const c of n.children) {
             const xc = xOf(c), d = curved ? `M${PT(x)} ${PT(y)}C${PT(x)} ${PT(c._y)} ${PT(x + (xc - x) * 0.25)} ${PT(c._y)} ${PT(Math.max(x, xc))} ${PT(c._y)}` : `M${PT(x)} ${PT(c._y)}H${PT(xc)}`;
@@ -597,6 +616,7 @@
             draw(c);
           }
           supMark(n, x, y, -3, -4, 'end', false);
+          nodeNote(n, x, y, -3, fs * 0.95, 'end');
           if (inter) out.push(`<circle cx="${PT(x)}" cy="${PT(y)}" r="5" fill="transparent" class="hit"${kAttr(n)}/>`);
         } else {
           const xe = xEnd(n);
@@ -620,13 +640,14 @@
       let cxp = colsX0;
       for (const c of cols) {
         cxp += c.gap;
-        if (c.title && c.type !== 'aln') out.push(`<text x="${PT(cxp + c.w / 2)}" y="${PT(padT - 6)}" font-size="${PT(fs * 0.8)}" fill="${th.muted}" transform="rotate(-50 ${PT(cxp + c.w / 2)} ${PT(padT - 6)})" class="colh">${esc(c.title)}</text>`);
+        if (c.title && c.type !== 'aln' && c.type !== 'domains') out.push(`<text x="${PT(cxp + c.w / 2)}" y="${PT(padT - 6)}" font-size="${PT(fs * 0.8)}" fill="${th.muted}" transform="rotate(-50 ${PT(cxp + c.w / 2)} ${PT(padT - 6)})" class="colh">${esc(c.title)}</text>`);
         if (c.type === 'bar') out.push(`<text x="${PT(cxp + c.w)}" y="${PT(padT - 6)}" font-size="${PT(fs * 0.7)}" fill="${th.faint}" text-anchor="end">${fmtNum(c.max)}</text>`);
         if (c.type === 'aln') {
           out.push(`<text x="${PT(cxp)}" y="${PT(padT - 6 - fs * 0.9)}" font-size="${PT(fs * 0.8)}" fill="${th.muted}" class="colh">${esc(c.title || 'Alignment')}</text>`);
           for (const t of c.ruler || []) out.push(`<path d="M${PT(cxp + (t.i + 0.5) * cellW)} ${PT(padT - 4)}V${PT(padT - 1)}" stroke="${th.faint}"/><text x="${PT(cxp + (t.i + 0.5) * cellW)}" y="${PT(padT - 6)}" font-size="${PT(fs * 0.65)}" fill="${th.faint}" text-anchor="middle">${esc(t.label)}</text>`);
           if (c.mark) out.push(`<rect x="${PT(cxp + c.mark[0] * cellW - 1)}" y="${PT(padT - 2)}" width="${PT((c.mark[1] - c.mark[0]) * cellW + 2)}" height="${PT(nTips * rowH + 3)}" rx="3" fill="none" stroke="${th.ink}" stroke-width="1"/>`);
         }
+        if (c.type === 'domains') out.push(`<text x="${PT(cxp)}" y="${PT(padT - 6)}" font-size="${PT(fs * 0.8)}" fill="${th.muted}" class="colh">${esc(c.title || 'Domains')}</text>`);
         for (const n of visibleTips(tree)) {
           const y = n._y, l = n.collapsed ? null : n;
           if (c.type === 'strip') { const col = l ? c.color(l) : collapsedColor(n, c); if (col) out.push(`<rect x="${PT(cxp)}" y="${PT(y - rowH * 0.4)}" width="${c.w}" height="${PT(rowH * 0.8)}" rx="2" fill="${col}" class="cell"/>`); }
@@ -636,6 +657,14 @@
               const ch = s[i], col = c.cell ? c.cell(ch, i) : null, xx = cxp + i * cellW;
               if (col && col[0]) out.push(`<rect x="${PT(xx)}" y="${PT(y - rowH / 2 + 0.5)}" width="${PT(cellW - 0.6)}" height="${PT(rowH - 1)}" fill="${col[0]}"/>`);
               if (ch !== '-') out.push(`<text x="${PT(xx + cellW / 2)}" y="${PT(y)}" font-size="${PT(Math.min(fs * 0.85, cellW * 1.3))}" font-family="Consolas, Menlo, monospace" text-anchor="middle" dominant-baseline="central" fill="${col && col[1] ? col[1] : th.muted}">${esc(ch)}</text>`);
+            }
+          } else if (c.type === 'domains') {
+            const d = l && c.dom(l); if (!d || !d.len) continue;
+            const k = c.w / Math.max(1, c.maxLen);
+            out.push(`<path d="M${PT(cxp)} ${PT(y)}H${PT(cxp + d.len * k)}" stroke="${th.muted}" stroke-width="1.3" stroke-linecap="round" class="cell"/>`);
+            for (const m of d.doms) {
+              const x0 = cxp + (m.start - 1) * k, w = Math.max(2, (m.end - m.start + 1) * k);
+              out.push(`<rect x="${PT(x0)}" y="${PT(y - rowH * 0.32)}" width="${PT(w)}" height="${PT(rowH * 0.64)}" rx="${PT(Math.min(4, rowH * 0.28))}" fill="${c.color(m.id)}" class="cell">${inter ? `<title>${esc(m.name)} (${esc(m.id)}): ${m.start}–${m.end}</title>` : ''}</rect>`);
             }
           } else if (l) {
             const v = c.value(l); if (v == null || !isFinite(v)) continue;
@@ -653,7 +682,7 @@
         out.push(`<path d="M${PT(bx)} ${PT(y0)}V${PT(y1)}" stroke="${nodeColor.get(n) || th.ink}" stroke-width="2.5" stroke-linecap="round" class="brk"/>`,
           `<text x="${PT(bx + 8)}" y="${PT((y0 + y1) / 2)}" font-size="${fs}" fill="${th.ink}" dominant-baseline="central" class="brkl">${esc(n.cladeLabel)}</text>`);
       }
-      if (scaleOn) scaleBar(out, 10, H - 16, plotW / maxDepth, fs, th);
+      if (scaleOn) scaleBar(out, padL, H - 16, plotW / maxDepth, fs, th);
       if (blocks.length) drawLegendBlocks(out, W - legendW, padT + fs * 0.4, blocks, fs, th, sMin, sMid, fmtNum);
     }
     const pathToRoot = makePathToRoot(layout, geo, parent, cx, cy, curved);
@@ -707,14 +736,24 @@
     out.push(`<path d="M${x} ${y}H${PT(x + w)}" stroke="${th.ink}" stroke-width="1.2" class="scale"/>`,
       `<text x="${PT(x + w + 5)}" y="${y + 4}" font-size="${PT(fs * 0.85)}" fill="${th.muted}" class="scale">${unit} substitutions/site</text>`);
   }
+  const LEGEND_CHARS = 30;
+  function wrapWords(s, max) {                    // split a text into lines of at most about max characters, at spaces
+    const lines = []; let cur = '';
+    for (const w of String(s).split(' ')) { if (cur && (cur + ' ' + w).length > max) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }
+    if (cur || !lines.length) lines.push(cur);
+    return lines;
+  }
   function drawLegendBlocks(out, x, y, blocks, fs, th, sMin, sMid, fmtNum) {
     let yy = y;
     for (const b of blocks) {
-      if (b.title) { out.push(`<text x="${PT(x)}" y="${PT(yy)}" font-size="${fs}" font-weight="600" fill="${th.ink}">${esc(b.title)}</text>`); yy += fs * 0.4; }
+      if (b.title) {
+        (b.titleLines || [b.title]).forEach((t, i) => { if (i) yy += fs * 1.2; out.push(`<text x="${PT(x)}" y="${PT(yy)}" font-size="${fs}" font-weight="600" fill="${th.ink}">${esc(t)}</text>`); });
+        yy += fs * 0.4;
+      }
       for (const it of b.items || []) {
         yy += fs * 1.45;
-        out.push(`<rect x="${PT(x)}" y="${PT(yy - fs * 0.75)}" width="${PT(fs * 0.9)}" height="${PT(fs * 0.9)}" rx="2" fill="${it.color}"/>`,
-          `<text x="${PT(x + fs * 1.3)}" y="${PT(yy - fs * 0.3)}" font-size="${fs}" fill="${th.ink}" dominant-baseline="central">${esc(it.label)}</text>`);
+        out.push(`<rect x="${PT(x)}" y="${PT(yy - fs * 0.75)}" width="${PT(fs * 0.9)}" height="${PT(fs * 0.9)}" rx="2" fill="${it.color}"/>`);
+        (it.lines || [it.label]).forEach((t, i) => { if (i) yy += fs * 1.15; out.push(`<text x="${PT(x + fs * 1.3)}" y="${PT(yy - fs * 0.3)}" font-size="${fs}" fill="${th.ink}" dominant-baseline="central">${esc(t)}</text>`); });
       }
       if (b.dots) {
         const r = Math.max(2.2, fs * 0.24);

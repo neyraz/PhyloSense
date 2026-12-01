@@ -15,24 +15,52 @@ PhyloSense takes a set of related sequences, lines them up (an *alignment*) and 
 
 What it does **not** do yet: build trees from whole genomes (core-genome alignments, many concatenated genes, or genome distances such as ANI). For a species tree from genomes, use a dedicated genome pipeline; PhyloSense is ideal for single genes and protein families.
 
-**Privacy.** The alignment and tree programs (MAFFT 7.525, FastTree 2.2.0 and IQ-TREE 3.1.4) run on your own computer, inside the page. Your sequences are never uploaded. Only the *Search*, *Fetch* and *Get taxonomy* buttons use the internet, and they send only your search words, accession numbers or organism names to UniProt or NCBI.
+**Privacy.** The alignment and tree programs (MAFFT 7.525, FastTree 2.2.0 and IQ-TREE 3.1.4) run on your own computer, inside the page. Your sequences stay on your computer, with two exceptions that you start yourself: **BLAST** sends the one protein you search with to EMBL-EBI, and **Protein domains** sends a checksum of each protein (a short fingerprint calculated from the sequence, not the sequence itself) to UniProt. *Search*, *Fetch* and *Get taxonomy* send only your search words, accession numbers or organism names to UniProt or NCBI.
 
 ## Quick start (5 minutes)
 
-1. **Sequences.** Click *34 class A PBPs (protein)* to load the example (or add your own, see below).
+1. **Sequences.** On the Home screen, click **Try the example** (34 class A penicillin-binding proteins), or **Start a new tree** and add your own (see below).
 2. **Alignment.** Open the *Alignment* step, keep *Auto* and click **Align**.
 3. **Tree.** Open the *Tree* step, choose **Fast: FastTree** and click **Build tree**.
 4. **Colour it.** Click **Get taxonomy**, then **Colour clades by group**, then **Elegant look**.
-5. **Export.** Click **Figure…** and save a PDF, SVG or PNG. Click **Save project** to keep everything.
+5. **Export.** Click **Figure for a paper…** and save a PDF, SVG or PNG. Click **Save** to keep everything in one session file.
+
+Click the PhyloSense logo at any time to go back to the Home screen; your work stays as it is, and *Continue where you left off* takes you back.
+
+## Finding your way around
+
+The three steps (*Sequences*, *Alignment* and *Tree*) are the large buttons at the top; each one shows what is done so far. On every step, the **options panel** on the left holds all the settings of that step, grouped in categories:
+
+| Step | Categories in the options panel |
+|---|---|
+| Sequences | Paste or open files · UniProt, NCBI and BLAST · Examples · Sequence type · Taxonomy and groups · Select and clean up |
+| Alignment | Align with MAFFT · Gappy columns · Colours and numbering · Motifs · Download |
+| Tree | Build a tree · Your trees · Layout · Look · Branch support · Colours and groups · Data beside the tree · Alignment beside the tree · Ancestral residues · Export and styles |
+
+- Click a category name to open or close it. PhyloSense remembers which categories you keep open.
+- The panel scrolls on its own, so the tree or the alignment stays in view while you change settings.
+- The small button at the top right of the panel folds it into a narrow strip of icons, which gives the tree or alignment the full width. Click an icon to open that category again.
+
+### Several sessions at once
+
+Each session (one set of sequences with its alignment and trees) has its own **tab** at the top of the page, next to the logo, so you can work on several protein families or genes side by side.
+
+- **+** (or Alt+N) opens a new, empty session in a new tab. **Open…** opens a saved session in a new tab.
+- Click a tab to switch to it. Click the name of the session you are in to rename it; the name is used for file names.
+- **✕** on a tab (or a click with the middle mouse button) closes that session. If it has changes that are not saved to a file, PhyloSense asks first; a copy stays under *Recent sessions* on the Home screen.
+- An alignment, a tree build or a BLAST search **keeps running when you switch** to another session. Its tab shows a spinning circle while it runs and a green dot when it has finished; the result goes into its own session.
+- The programs work on **one job at a time**: one alignment and one tree build at once, across all sessions. While one runs, the *Align* or *Build tree* button of the other sessions is greyed out, and pointing at it tells you which session is using the program. A BLAST search can run in each session.
+- Quick tasks (*Fetch*, *Search*, *Get taxonomy*, *Protein domains*, adding BLAST hits, *Ancestral residues*, reading files) finish within seconds, before you can switch.
 
 ## Step 1: Add sequences
 
-### Four ways to add sequences
+### Ways to add sequences
 
 - **Paste** FASTA text into the *Paste* box and click *Add pasted sequences*. A FASTA record is a line starting with `>` (the name) followed by the sequence.
 - **Files.** Drop FASTA files anywhere on the page or click *Choose files…* (`.fa`, `.fasta`, `.fas`, `.faa`, `.fna`, `.ffn`, `.txt`, `.aln`).
 - **Accessions.** In *From UniProt or NCBI → Accessions*, type accession numbers (one per line or separated by commas) and click **Fetch**. *Detect database* recognises UniProt (for example `P02918`), NCBI Protein (`WP_…`, `NP_…`, `XP_…`) and treats the rest as NCBI Nucleotide.
 - **Search.** In *From UniProt or NCBI → Search*, type what you want, choose a database and click **Search**. Tick the hits you want and click **Add selected**.
+- **BLAST.** In *From UniProt or NCBI → BLAST*, choose one of your proteins (or paste one) and click **BLAST** to collect its relatives (see below).
 
 | Database | Best for | Example searches |
 |---|---|---|
@@ -42,6 +70,17 @@ What it does **not** do yet: build trees from whole genomes (core-genome alignme
 | NCBI Nucleotide | Genes such as 16S rRNA | `16S ribosomal RNA[title] AND Myxococcus[orgn] AND 1200:1600[slen]` |
 
 Records longer than 100,000 letters (usually whole genomes) are shown greyed out and cannot be added. Narrow searches give better trees than very large ones: 20–200 well-chosen sequences is a good range.
+
+### BLAST: a data set from one protein
+
+BLAST finds proteins that are similar to one protein of yours, which is the usual way to collect a protein family. PhyloSense sends that protein to the EMBL-EBI Job Dispatcher, which runs NCBI BLAST+ (blastp) and returns the hits. A search usually takes 1–5 minutes; you can keep working meanwhile, also in another session.
+
+- **Query**: one of your proteins (protein-coding DNA is translated first), or a protein sequence you paste.
+- **Database**: *UniProtKB/Swiss-Prot* (reviewed, well annotated), *UniProtKB* for bacteria or for all organisms, or *UniRef90* / *UniRef50*, which keep one representative of each cluster of sequences that are at least 90% or 50% identical (a quick way to avoid near-duplicates).
+- **Hits and E-value**: how many hits to report and how strict to be. The E-value is the number of hits at least this good expected by chance; 1e-5 or lower is a common cut-off for homologs.
+- **E-mail**: EBI asks for an address and uses it only if there is a problem with the job. **Taxon ID** (optional) limits the search to one group, for example 2 for Bacteria or 1224 for Pseudomonadota (NCBI Taxonomy numbers).
+
+The hits table shows each hit's **identity** (in its best local alignment), its **coverage** of your query and the **E-value**. Hits with at least 30% identity and 60% coverage are ticked; change the limits and click **Select matching**, optionally with **one per species**. When you pasted the query, **add my query too** adds it to your sequences. **Add selected** downloads the full sequences from UniProt. Low coverage often means a fragment or a protein that shares only one domain with yours; check the length histogram and the *Checks* column afterwards.
 
 ### Names
 
@@ -110,7 +149,7 @@ If your sequences are already aligned (same length, with gaps), click **Use my s
 - **Colour**: *By conservation* shades each residue that matches the most common residue of its column, darker when more sequences share it (from 40%, 60% and 80% of the sequences); *By chemistry* (ClustalX-like) colours residues by type (hydrophobic, charged, polar…) where most of the column has that type; *By hydrophobicity* shows hydrophobic residues in orange and hydrophilic ones in blue; *Nucleotides* colours A, C, G and T.
 - The **logo** above the alignment shows the information content of each column in bits: tall letters mark conserved positions, short stacks mark variable ones.
 - **Number by** a sequence numbers the columns by that sequence's own positions, so you can find residue 62 of your protein.
-- **Find motif** highlights a motif in every sequence. Use letters, `x` for any residue, `[ST]` for a choice, `x(2)` for repeats, `<` for the start and `>` for the end. Dashes are allowed: `S-x-x-K` is the same as `SxxK`. Saved motifs appear as chips you can click again.
+- **Motifs** highlights a motif in every sequence: type it and click **Find**. Use letters, `x` for any residue, `[ST]` for a choice, `x(2)` for repeats, `<` for the start and `>` for the end. Dashes are allowed: `S-x-x-K` is the same as `SxxK`. Saved motifs appear as chips you can click again.
 
 ### Removing gappy columns (trimming)
 
@@ -130,7 +169,15 @@ By default, columns where **more than 50% of the sequences have a gap** are remo
 
 **ModelFinder** compares many substitution models and picks the one with the best Bayesian information criterion (BIC). For proteins, *common protein models (LG, WAG, JTT, Q.pfam)* is fast and usually enough; *all protein models* tests many more and is slower. **Seed** makes an IQ-TREE run repeatable: the same data, settings and seed give the same tree.
 
-**While it runs.** The live panel shows the stages and the log-likelihood (higher is better); the curve flattening out means the search is converging. The engines run on a single processor core, so keep the browser tab in front: browsers slow down background tabs. **Stop** cancels the run.
+**While it runs.** The live panel shows the stages and the log-likelihood (higher is better); the curve flattening out means the search is converging. You can switch to another session in PhyloSense meanwhile, but keep the PhyloSense window or browser tab itself in front: browsers slow down background tabs. **Stop** cancels the run.
+
+**Searches side by side.** In the browser, one IQ-TREE search uses one processor core. (On the command line IQ-TREE can share one search between cores with threads, but browsers allow that kind of shared memory only on specially configured web servers, not on GitHub Pages or for a file on your disk.) If your computer has several cores, **Searches side by side** runs that many complete searches at the same time, each with a different random seed, and keeps the tree with the best log-likelihood. ModelFinder runs once before them, so all searches use the same model. With enough free cores this takes about as long as one search but explores more trees, which helps with difficult data. The *Report* starts with the model table and the log-likelihood of every search, and *Run details* gives the seed of the kept search, so the same tree can be made again with a single run. Leave it at 1 for a normal IQ-TREE run.
+
+### Open a tree made elsewhere
+
+**Open a tree file…** (on the Home screen, and under *Build a tree* on the Tree page), or dropping the file on the page, opens trees made by other programs: Newick files (`.nwk`, `.newick`, `.tree`, `.tre`, IQ-TREE's `.treefile`, `.txt`), also with several trees in one file, and Nexus files (`.nex`, `.nexus`) with or without a translate table. Each tree becomes a card in *Your trees*; root, colour, collapse, label and export it like any other tree. Support values written at the nodes are kept. *Get taxonomy*, groups tables and colouring by group work with the tip names (for example names that contain a UniProt or NCBI accession, or *Genus_species*). Ancestral residues need the alignment, so they are not available for opened trees.
+
+### Your trees
 
 **Your trees.** Every tree you build is kept in the *Your trees* gallery with its method, model, support type, log-likelihood and run time. Click a card to show that tree; download its Newick file or the full IQ-TREE report from the card. **Run details** under the tree gives the methods text for your paper (program versions, alignment method, trimming, model and support).
 
@@ -161,7 +208,7 @@ Support values say how strongly the data back each branch (each split of the tre
 | IQ-TREE | Ultrafast bootstrap (UFBoot, %) | Less biased than the standard bootstrap, so the numbers are not comparable. The IQ-TREE authors advise relying on a branch only if UFBoot ≥ 95%. |
 | IQ-TREE | SH-aLRT (%) + UFBoot | One can be more confident in a clade with SH-aLRT ≥ 80% **and** UFBoot ≥ 95% (IQ-TREE FAQ). |
 
-These recommendations are for single-gene trees. In PhyloSense, **dots** show support: a filled dot for *strong* (default ≥ 95), an open dot for *moderate* (default ≥ 70); change both thresholds next to *Support*. *Numbers* shows the values instead. When IQ-TREE computed both SH-aLRT and UFBoot, the marks use the UFBoot value and hovering a node shows both. **Collapse support below** shows weakly supported branches as unresolved (several branches from one node); this changes only the view, never the tree itself.
+These recommendations are for single-gene trees. In PhyloSense, **dots** show support: a filled dot for *strong* (default ≥ 95), an open dot for *moderate* (default ≥ 70); change both thresholds in the *Branch support* category. *Numbers* shows the values instead. When IQ-TREE computed both SH-aLRT and UFBoot, the marks use the UFBoot value and hovering a node shows both. **Collapse below** shows weakly supported branches as unresolved (several branches from one node); this changes only the view, never the tree itself.
 
 ### Common pitfalls
 
@@ -173,6 +220,8 @@ These recommendations are for single-gene trees. In PhyloSense, **dots** show su
 
 ## Changing the look
 
+Everything in this section is in the options panel of the Tree page, in the categories *Layout*, *Look*, *Colours and groups*, *Data beside the tree*, *Alignment beside the tree* and *Export and styles*.
+
 ### Layout
 
 - **Rectangular**: the standard layout; best for reading names and for data columns and the alignment window.
@@ -180,13 +229,12 @@ These recommendations are for single-gene trees. In PhyloSense, **dots** show su
 - **Half circle**: the root at the bottom centre and tips on an arc; an elegant overview for posters and talks.
 - **Unrooted**: shows relationships without a root. Names that would overlap are fanned out with dotted leader lines.
 
-**Branch lengths / Cladogram** switches between true branch lengths and lined-up tips.
+**Branch lengths / Cladogram** switches between true branch lengths and lined-up tips. **Straight / Curved** sets the shape of the branches; *Midpoint root*, *Ladderize* and *Rooting* are here too.
 
 ### Style and colour
 
 - **Style**: *Publication* (black on white, coloured bands), *Presentation* (thicker, coloured branches) or *Dark*.
-- **Branches**: *Straight* or *Curved*.
-- **Clade colour**: *Bands* shade a coloured clade from its node to the names; *Wedges* shade it from the root outwards.
+- **Clade shading** (in *Colours and groups*): *Bands* shade a coloured clade from its node to the names; *Wedges* shade it from the root outwards.
 - **Names**: untick to hide the names and show small dots instead (hover a dot to see the name).
 - **Palette**: *Colour-blind safe* (based on the Okabe–Ito colours, the default) or *Vibrant*. Clade colours made from groups follow the palette.
 - **Elegant look** applies a half circle, curved branches, coloured wedges, a cladogram and no names in one click; **Classic look** goes back to a rectangular tree with branch lengths and names.
@@ -200,24 +248,55 @@ These recommendations are for single-gene trees. In PhyloSense, **dots** show su
 
 ### Data next to the tree
 
-- **Data columns**: show groups as colour strips (rings in circular layouts) and numbers (length, GC content, gaps, or any number column from your table) as bars or heatmaps.
-- **Alignment beside tree** (rectangular layout): shows a window of the alignment next to the names, for example around a saved motif.
+- **Data beside the tree**: show groups as colour strips (rings in circular layouts) and numbers (length, GC content, gaps, or any number column from your table) as bars or heatmaps.
+- **Alignment beside the tree** (rectangular layout): shows a window of the alignment next to the names, for example around a saved motif.
 - **Find sequences**: type part of a name to highlight matching tips.
 - **Zoom** with the buttons or Ctrl + mouse wheel; drag to move; the minimap shows where you are. Hover a name to trace its path to the root.
-- **Saved styles** store the current look under a name and apply it to other trees and projects.
+- **Saved styles** (in *Export and styles*) store the current look under a name and apply it to other trees and sessions.
+
+## Protein domains
+
+**Protein domains** (Tree page, *Data beside the tree*) draws a diagram of every protein beside the tree, in the rectangular layout: a grey line for the protein and coloured boxes for its Pfam domains, one colour per domain family, with a legend. It shows at a glance which clades share a domain architecture, for example which penicillin-binding proteins have an extra C-terminal domain.
+
+How it works: PhyloSense calculates a checksum (CRC64) of each protein and looks it up in UniParc, UniProt's archive of all known protein sequences, which returns the Pfam domains of exactly that sequence. Only the checksums are sent. Proteins that are not in UniProt (for example new sequences from your own genomes) get no diagram; the message says how many were found. Protein-coding DNA is translated first. Hover a box to see the domain and its positions, and use the *Data beside the tree* category to show or hide the diagrams.
+
+## Ancestral residues
+
+**Ancestral residues** estimates which residue most probably sat at chosen positions in each ancestor (each inner node) of the tree.
+
+1. Choose the **positions**: a saved motif (for example the SxxK active-site motif of penicillin-binding proteins) or positions you type. Typed positions are alignment columns, or positions in a sequence when the alignment is numbered by that sequence (*Number by* on the Alignment page). Up to 40 positions at a time.
+2. Click **Reconstruct**. IQ-TREE keeps the topology of the tree, re-estimates its branch lengths and model parameters, and calculates for every inner node the probability of each residue at each position (empirical Bayesian reconstruction; Yang, Kumar & Nei 1995). For IQ-TREE trees the model of the tree is used; for the other methods LG+G4 (proteins) or GTR+F+G4 (DNA), or the FastTree model.
+3. The residues appear at the inner nodes, by default only **where they change** (at the deepest nodes and wherever a node differs from the node before it), which marks the branches on which substitutions happened. Choose *at every inner node* to see all of them.
+
+The colour gives the confidence: dark when the probability is at least 0.95 at every chosen position, orange for 0.70–0.95, red below 0.70. Hover a node to see the most likely residue at each position with its probability, and the second most likely one when the first is below 0.95. **Download CSV** saves the table for all nodes.
+
+How to read it: the reconstruction depends on the tree and the model. Probabilities below about 0.7 mean that two or more residues are nearly equally likely, often at variable positions or deep nodes. Which node is the common ancestor of all depends on the root, so place the root with an outgroup when the deep ancestors matter. Gaps count as missing data, so a node can show a residue at a position where some of its descendants have a gap.
 
 ## Figures and export
 
-**Figure…** prepares a publication figure. Choose the width (one journal column 85 mm, 1.5 columns 120 mm, two columns 175 mm, or custom), the font and the text size in points, and whether to show the legend and the scale bar. The preview shows the result at that size. Save as **SVG** (editable in Inkscape, Illustrator or Affinity Designer), **PDF**, or **PNG** at 300 or 600 dpi. The figure follows the tree view (layout, style, colours, support marks, data columns and the alignment window).
+**Figure for a paper…** (in *Export and styles*) prepares a publication figure. Choose the width (one journal column 85 mm, 1.5 columns 120 mm, two columns 175 mm, or custom), the font and the text size in points, and whether to show the legend and the scale bar. The preview shows the result at that size. Save as **SVG** (editable in Inkscape, Illustrator or Affinity Designer), **PDF**, or **PNG** at 300 or 600 dpi. The figure follows the tree view (layout, style, colours, support marks, data columns and the alignment window).
 
 Other exports: **SVG** and **PNG** of the current view, **Print / PDF**, and **Newick** (the tree as text with your names, for iTOL, FigTree, R or Python). The alignment page downloads the full and the trimmed alignment as FASTA.
 
-## Projects, limits and privacy
+## Sessions, autosave and installing
 
-- **Save project** stores everything (sequences, groups table, alignment, all trees, colours and settings) in one `.json` file on your computer. **Open project…** loads it again; **New** starts over.
+- **Save** stores everything of the session you are in (sequences, groups table, alignment, all trees, colours, domains, ancestral residues and settings) in one file. The first time, PhyloSense asks which kind of file to make:
+
+| File | Size | How it opens |
+|---|---|---|
+| **Session file** (`.phylosense`) | Small (usually tens of kilobytes) | With **Open…** or by dropping it on the page; with a double-click once PhyloSense is installed as an app |
+| **Double-click file** (`.html`) | About 4 MB, because it holds a copy of PhyloSense | With a double-click on any computer: it opens in the web browser with your session, without installing anything. Also with **Open…** or by dropping it on the page |
+
+- The double-click file is handy for sending a tree to a colleague or keeping a finished project together with the program version that made it. After the first time, **Save** (Ctrl+S) updates the same file and **Save as…** (Ctrl+Shift+S) makes a copy under a new name, or in the other kind. Browsers that cannot write files directly (such as Firefox) download the file instead. A dot next to *Save* and on the session's tab means there are unsaved changes.
+- **Updating a double-click file.** When you open a double-click file, the browser shows the session but cannot write to that file on its own. The first **Save** asks where to save and suggests the same file name: choose the same file to update it.
+- **Open…** (Ctrl+O) opens a `.phylosense` session, a double-click `.html` file, or a `.json` project from PhyloSense 2.0 or Cladex, in a new tab; you can also drop the files on the page. If that session is already open, PhyloSense asks before opening a second copy. **+** starts an empty session.
+- **Autosave.** A few seconds after every change, PhyloSense also keeps a copy of each open session in this browser. The Home screen lists the last ten under **Recent sessions**; click one to carry on. This copy is a safety net, not a backup: it stays in this browser profile only and disappears when the browser data are cleared, so save important work to a file.
+- **Home screen.** Click the PhyloSense logo to see it at any time; nothing is lost.
+- **Install as an app.** Open the online version (neyraz.github.io/PhyloSense) in Edge or Chrome and click **Install** (on the Home screen or in the address bar). PhyloSense then has its own window and Start-menu entry, works offline, and can open `.phylosense`, FASTA and tree files that you double-click (the browser asks for your permission the first time); a session you double-click opens in a new tab of the open PhyloSense window. The single `PhyloSense.html` file works offline too, but browsers install apps only from a web site.
+- **Light or dark.** The theme button at the top right switches with one click; right-click it to follow your computer's setting again.
 - **Offline**: once the page has loaded, aligning and tree building work without internet.
-- **Size**: a few hundred sequences of typical gene or protein length work well. IQ-TREE runs on one processor core in the browser, so very large sets take long; use FastTree for them.
-- **Network use**: only *Search*, *Fetch* and *Get taxonomy* connect to UniProt (rest.uniprot.org) and NCBI (eutils.ncbi.nlm.nih.gov), sending only search words, accessions or organism names.
+- **Size**: a few hundred sequences of typical gene or protein length work well. Each IQ-TREE search runs on one processor core in the browser, so very large sets take long; use FastTree for them.
+- **Network use**: only *Search*, *Fetch* and *Get taxonomy* (UniProt, rest.uniprot.org; NCBI, eutils.ncbi.nlm.nih.gov), *BLAST* (EMBL-EBI, www.ebi.ac.uk) and *Protein domains* (UniProt) connect to the internet.
 
 ## How to cite
 
@@ -231,6 +310,11 @@ Please cite the programs and methods you used (the *Run details* text lists them
 - **SH-aLRT**: Guindon S, Dufayard JF, Lefort V, Anisimova M, Hordijk W, Gascuel O (2010) New algorithms and methods to estimate maximum-likelihood phylogenies: assessing the performance of PhyML 3.0. *Syst Biol* 59(3):307–321. doi:10.1093/sysbio/syq010
 - **Neighbor-Joining**: Saitou N, Nei M (1987) The neighbor-joining method: a new method for reconstructing phylogenetic trees. *Mol Biol Evol* 4(4):406–425.
 - **Bootstrap**: Felsenstein J (1985) Confidence limits on phylogenies: an approach using the bootstrap. *Evolution* 39(4):783–791. doi:10.1111/j.1558-5646.1985.tb00420.x
+- **Ancestral reconstruction**: Yang Z, Kumar S, Nei M (1995) A new method of inference of ancestral nucleotide and amino acid sequences. *Genetics* 141(4):1641–1650. doi:10.1093/genetics/141.4.1641
+- **BLAST+**: Camacho C, Coulouris G, Avagyan V, Ma N, Papadopoulos J, Bealer K, Madden TL (2009) BLAST+: architecture and applications. *BMC Bioinformatics* 10:421. doi:10.1186/1471-2105-10-421
+- **EMBL-EBI Job Dispatcher** (runs BLAST): Madeira F, Madhusoodanan N, Lee J, Eusebi A, Niewielska A, Tivey ARN, Lopez R, Butcher S (2024) The EMBL-EBI Job Dispatcher sequence analysis tools framework in 2024. *Nucleic Acids Res* 52(W1):W521–W525. doi:10.1093/nar/gkae241
+- **Pfam** (protein domains): Paysan-Lafosse T, Andreeva A, Blum M, et al. (2025) The Pfam protein families database: embracing AI/ML. *Nucleic Acids Res* 53(D1):D523–D534. doi:10.1093/nar/gkae997
+- **UniProt** (sequences, taxonomy, UniParc): The UniProt Consortium (2025) UniProt: the Universal Protein Knowledgebase in 2025. *Nucleic Acids Res* 53(D1):D609–D617. doi:10.1093/nar/gkae1010
 
 Substitution models (cite the one in your *Run details*):
 
@@ -248,9 +332,12 @@ Further reading on support values: Hillis DM, Bull JJ (1993) An empirical test o
 ## Glossary
 
 - **Alignment**: sequences arranged in rows so that each column holds homologous positions.
+- **Ancestral reconstruction**: estimating the residues of ancestors (inner nodes) from the tree, the model and the present-day sequences.
 - **Bootstrap**: repeating the analysis on resampled alignment columns; the support of a clade is the percentage of repeats that recover it.
 - **Clade**: an ancestor and all its descendants (a monophyletic group).
 - **Cladogram**: a tree drawn without branch lengths; only the grouping is shown.
+- **Domain (Pfam)**: a conserved part of a protein with its own fold and often its own function; Pfam groups domains into families.
+- **E-value**: in BLAST, the number of hits at least this good expected by chance in a database of this size; smaller is more significant.
 - **Gamma (+G)**: lets some sites evolve faster than others, which is almost always the case.
 - **Homolog / ortholog / paralog**: homologs share an ancestor; orthologs were separated by a speciation, paralogs by a gene duplication.
 - **Log-likelihood**: how probable the data are under a tree and model; higher (closer to zero) is better for the same data.

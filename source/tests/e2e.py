@@ -5,7 +5,7 @@ IQ-TREE -> viewer actions -> exports -> save project -> reopen project."""
 import json, pathlib, sys, time
 from playwright.sync_api import sync_playwright
 
-APP = "file:///home/claude/treeapp/dist/PhyloSense.html"
+APP = "file:///home/claude/treeapp/dist/PhyloSense.html#seqs"
 OUT = pathlib.Path("/home/claude/treeapp/tests/out"); OUT.mkdir(exist_ok=True)
 NATIVE_ALN = "/home/claude/mafft-test/native.aPBP.auto.fasta"
 results = {}
@@ -19,6 +19,7 @@ def shot(page, name):
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path="/usr/bin/google-chrome")
     ctx = browser.new_context(viewport={"width": 1366, "height": 900}, accept_downloads=True)
+    ctx.add_init_script("try { localStorage.setItem('PhyloSense-sections', JSON.stringify({'*': true})) } catch (e) {}")   # 2.2: every options section in the side panels starts open
     page = ctx.new_page()
     errors = []
     page.on("console", lambda m: errors.append(f"{m.type}: {m.text}") if m.type in ("error", "warning") else None)
@@ -93,9 +94,10 @@ with sync_playwright() as p:
             page.click(btn)
         f = d.value; path = OUT / ("export." + name); f.save_as(path)
         results[f"export_{name}_bytes"] = path.stat().st_size
+    page.evaluate("window.showSaveFilePicker = undefined")   # no system file dialog in automated tests: the download fallback
     with page.expect_download() as d:
-        page.click("#btnSave")
-    proj = OUT / "project.treeproject.json"; d.value.save_as(proj)
+        page.click("#btnSave"); page.click("#menu [data-kind=phylosense]")   # 2.2: the first Save asks for the kind of file
+    proj = OUT / "project.phylosense"; d.value.save_as(proj)
     results["project_bytes"] = proj.stat().st_size
 
     # reopen the project in a fresh page
@@ -103,6 +105,7 @@ with sync_playwright() as p:
     page2.on("pageerror", lambda e: errors.append(f"page2 error: {e}"))
     page2.goto(APP)
     page2.wait_for_function("() => document.getElementById('engMAFFT').classList.contains('ok')", timeout=60000)
+    page2.evaluate("window.showOpenFilePicker = undefined")
     with page2.expect_file_chooser() as fc:
         page2.click("#btnOpen")
     fc.value.set_files(str(proj))

@@ -3,6 +3,7 @@ URL = "http://localhost:8765/"
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome")
     ctx = b.new_context(viewport={"width": 1280, "height": 800})
+    ctx.add_init_script("try { localStorage.setItem('PhyloSense-sections', JSON.stringify({'*': true})) } catch (e) {}")   # 2.2: every options section in the side panels starts open
     pg = ctx.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append("pageerror " + str(e))); pg.on("console", lambda m: errs.append(m.type + " " + m.text) if m.type in ("error", "warning") else None)
     pg.goto(URL); pg.wait_for_timeout(2500)

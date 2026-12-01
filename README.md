@@ -19,39 +19,44 @@ MAFFT alignment · FastTree and IQ-TREE trees · publication figures · nothing 
 
 ## What it does
 
-- **Add sequences**: paste or drop FASTA files, fetch by accession, or **search UniProt and NCBI** and pick the hits.
+- **Add sequences**: paste or drop FASTA files, fetch by accession, **search UniProt and NCBI**, or **BLAST one protein** at EMBL-EBI and pick the hits by identity, coverage and species.
 - **Align** with MAFFT 7.525 (Auto, L-INS-i, G-INS-i, E-INS-i, FFT-NS-i, FFT-NS-2), including codon-aware alignment of protein-coding DNA. Trim gappy columns; see conservation, a sequence logo and motifs.
-- **Build trees** with Neighbor-Joining (seconds), FastTree 2.2 (approximate maximum likelihood) or IQ-TREE 3.1.4 (ModelFinder, ultrafast bootstrap, SH-aLRT), with live progress.
+- **Build trees** with Neighbor-Joining (seconds), FastTree 2.2 (approximate maximum likelihood) or IQ-TREE 3.1.4 (ModelFinder, ultrafast bootstrap, SH-aLRT), with live progress; run several IQ-TREE searches side by side on several processor cores and keep the best. Or **open a Newick or Nexus tree** made elsewhere.
 - **Colour by taxonomy**: one click looks up the lineage (domain to species) of every sequence at UniProt or NCBI.
-- **Visualise**: rectangular, circular, half-circle and unrooted layouts; curved branches; clade wedges and bands; support dots; group rings, bars and heatmaps; an alignment window beside the tree.
+- **Visualise**: rectangular, circular, half-circle and unrooted layouts; curved branches; clade wedges and bands; support dots; group rings, bars and heatmaps; an alignment window and **Pfam domain diagrams** beside the tree; **ancestral residues** at a motif on every inner node.
 - **Export** publication figures (SVG, PDF, PNG at 300 or 600 dpi, journal column widths), Newick files, and a methods text with program versions.
+- **Work on several sessions at once**, each in its own tab; an alignment, tree or BLAST search keeps running while you work in another session.
+- **Keep your work**: save a session as a small `.phylosense` file, or as a **double-click `.html` file** that opens PhyloSense with your session on any computer, without installing anything. Recent sessions are also kept automatically in the browser and listed on the Home screen.
+- **Tidy options**: every setting sits in a left panel, grouped in categories that open and close, so the tree keeps the room.
 
 Works for genes, protein-coding genes and proteins, and for organisms through marker genes such as 16S rRNA or RpoB. Trees from whole genomes are not supported yet.
 
 ## Use it
 
-- **Online**: open **https://neyraz.github.io/PhyloSense/** in Microsoft Edge or Google Chrome. You can install it as an app from the browser menu ([how](docs/HOSTING.md#5-install-it-as-an-app)); it then also opens without internet.
+- **Online**: open **https://neyraz.github.io/PhyloSense/** in Microsoft Edge or Google Chrome. Click **Install** on the Home screen (or in the address bar) to install it as an app ([how](docs/HOSTING.md#5-install-it-as-an-app)); it then opens without internet and opens `.phylosense`, FASTA and tree files you double-click.
 - **As a file**: download [`index.html`](index.html) (the whole app is this one file, about 4 MB) and double-click it. It works from a OneDrive or network folder and needs no installation or administrator rights.
 
 ## Quick start
 
-1. Click **34 class A PBPs (protein)** to load the example, or add your own sequences.
+1. On the Home screen, click **Try the example**, or **Start a new tree** and add your own sequences.
 2. **Alignment**: keep *Auto* and click **Align**.
 3. **Tree**: choose **Fast: FastTree** and click **Build tree**.
-4. Click **Get taxonomy**, **Colour clades by group** and **Elegant look**.
-5. **Figure…** saves a PDF, SVG or PNG; **Save project** keeps everything in one file.
+4. In the left panel, click **Get taxonomy** and **Colour clades by group** (*Colours and groups*) and **Elegant look** (*Look*).
+5. **Figure for a paper…** saves a PDF, SVG or PNG; **Save** keeps everything in one `.phylosense` file or in a double-click `.html` file.
 
 The **Guide** button in the app (and [docs/GUIDE.md](docs/GUIDE.md)) explains every option and how to read a tree: rooting, branch lengths, support values and common pitfalls.
 
 ## Screenshots
 
-| Sequences, with a database search | Alignment | Rectangular tree with taxonomy |
+| Home screen | Sequences, with a database search | Alignment |
 |---|---|---|
-| ![Sequences](assets/screenshots/sequences.png) | ![Alignment](assets/screenshots/alignment.png) | ![Tree](assets/screenshots/tree-rect.png) |
+| ![Home screen](assets/screenshots/home.png) | ![Sequences](assets/screenshots/sequences.png) | ![Alignment](assets/screenshots/alignment.png) |
+| **The Tree page: options panel and two sessions in tabs** | **Rectangular tree with taxonomy** | **Pfam domains and ancestral residues at the SxxK motif** |
+| ![The Tree page with the options panel and session tabs](assets/screenshots/workspace.png) | ![Tree](assets/screenshots/tree-rect.png) | ![Protein domains and ancestral residues](assets/screenshots/tree-domains.png) |
 
 ## Privacy
 
-MAFFT, FastTree and IQ-TREE are compiled to WebAssembly and run on your own computer, inside the page. Your sequences are never uploaded. Only *Search*, *Fetch* and *Get taxonomy* use the internet, and they send only search words, accession numbers or organism names to UniProt or NCBI.
+MAFFT, FastTree and IQ-TREE are compiled to WebAssembly and run on your own computer, inside the page. Your sequences stay on your computer, except the one protein you choose to BLAST (sent to EMBL-EBI); *Protein domains* sends only checksums of the proteins to UniProt, and *Search*, *Fetch* and *Get taxonomy* send only search words, accession numbers or organism names to UniProt or NCBI.
 
 ## How to cite
 

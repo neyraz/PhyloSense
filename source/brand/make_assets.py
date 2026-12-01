@@ -12,7 +12,7 @@ ROOT = HERE.parent
 mask = (OUT / "icon-maskable.svg").read_text()
 (OUT / "apple-touch-icon.svg").write_text(mask.replace('translate(9.6 9.6) scale(.7)', 'translate(7.04 7.04) scale(.78)'))
 
-renders = [("logo-mark-small.svg", "icon-16.png", 16), ("logo-mark-small.svg", "icon-32.png", 32), ("logo-mark.svg", "icon-48.png", 48),
+renders = [("logo-mark.svg", "icon-16.png", 16), ("logo-mark.svg", "icon-32.png", 32), ("logo-mark.svg", "icon-48.png", 48),
            ("apple-touch-icon.svg", "apple-touch-icon.png", 180), ("logo-mark.svg", "icon-192.png", 192), ("logo-mark.svg", "icon-512.png", 512),
            ("icon-maskable.svg", "icon-maskable-512.png", 512), ("logo.svg", "logo.png", None), ("logo-dark.svg", "logo-dark.png", None)]
 

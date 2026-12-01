@@ -31,16 +31,22 @@ When someone shares a link to the repository, sites show a preview picture. In *
 
 ## 5. Install it as an app
 
+**From PhyloSense itself**: open the PhyloSense address and click **Install PhyloSense** on the Home screen (the button appears when the browser allows installing).
+
 **Microsoft Edge**: open the PhyloSense address. Click the *App available* icon in the address bar and then **Install**, or open the **… (Settings and more)** menu, choose **Apps** (under **More tools** in newer versions) and then **Install this site as an app**. PhyloSense then has its own window, appears in the Start menu and can be pinned to the taskbar. Installed apps are listed at `edge://apps`, where you can also uninstall them.
 
 **Google Chrome**: click the install icon at the right end of the address bar.
+
+**Opening files with the app.** The installed app registers itself for `.phylosense` session files and for FASTA (`.fasta`, `.fa`, `.faa`, `.fna`…) and tree files (`.nwk`, `.newick`, `.tre`, `.tree`, `.treefile`, `.nex`, `.nexus`). Double-click such a file, or right-click it and choose **Open with → PhyloSense**; the first time, the browser asks whether PhyloSense may open that kind of file. Sessions opened this way are saved back to the same file with **Save**. When PhyloSense is already open, the file opens in a new session tab of the same window.
+
+**Double-click session files (`.html`).** *Save* can also make a double-click file: a copy of PhyloSense with the session inside. It opens in the web browser on any computer, installed or not; it does not need GitHub. The installed app does not register itself for `.html` files (that would take over every web page on the computer), so open such files with a double-click, or with **Open…** in the app.
 
 On computers managed by an IT department, installing web apps may be switched off. PhyloSense then still works in a normal browser tab, or as the downloaded `index.html` file.
 
 ## 6. Offline use and updates
 
-The installed app keeps a copy of itself, so it opens without internet; only *Search*, *Fetch* and *Get taxonomy* need a connection. To publish a new version, upload the new `index.html` (**Add file → Upload files**, then **Commit changes**). The app always tries the internet first, so the new version appears the next time it is opened online.
+The installed app keeps a copy of itself, so it opens without internet; only *Search*, *Fetch*, *Get taxonomy*, *BLAST* and *Protein domains* need a connection. To publish a new version, upload the new `index.html` (**Add file → Upload files**, then **Commit changes**). The app always tries the internet first, so the new version appears the next time it is opened online.
 
 ## Using it without GitHub
 
-Double-click `index.html`: everything works, offline included. Installing as an app needs a web address (the GitHub Pages site, or any other web server that serves the folder).
+Double-click `index.html`: everything works, offline included, also several session tabs and both kinds of session file. Installing as an app needs a web address (the GitHub Pages site, or any other web server that serves the folder).

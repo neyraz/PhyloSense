@@ -7,8 +7,9 @@ engines (gzip-compressed, base64), the example data and the licences.
 import base64, gzip, pathlib, re, sys
 
 APP_NAME = "PhyloSense"
-APP_VERSION = "2.0"
+APP_VERSION = "2.2"
 APP_TAGLINE = "Align. Analyze. Visualize."
+APP_URL = "https://neyraz.github.io/PhyloSense/"   # the GitHub Pages address (used for "install the app")
 HERE = pathlib.Path(__file__).resolve().parent
 SRC, ENG, DIST = HERE / "src", HERE / "engines", HERE / "dist"
 TESTDATA = HERE / "examples"      # the two example data sets offered on the Sequences page
@@ -55,11 +56,28 @@ for k, v in parts.items():
         sys.exit(f"{k} contains </script>")
 
 page = read(SRC / "index.html")
+# the logo: one design everywhere (header, Home, About, favicon), taken from brand/out (made by brand/make_brand.py)
+BRAND = HERE / "brand" / "out"
+def inline_svg(name, cls, gid):
+    svg = read(BRAND / name).strip()
+    svg = re.sub(r'<svg [^>]*viewBox="([^"]+)"[^>]*>', lambda m: f'<svg class="{cls}" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="{m.group(1)}">', svg, count=1)
+    return svg.replace('id="pbg"', f'id="{gid}"').replace("url(#pbg)", f"url(#{gid})")
+logos = {
+    "__LOGO_MARK__": inline_svg("logo-mark.svg", "logo", "lgHead"),
+    "__LOGO_LOCKUPS_1__": inline_svg("logo.svg", "lk lk-light", "lgHeroL") + inline_svg("logo-dark.svg", "lk lk-dark", "lgHeroD"),
+    "__LOGO_LOCKUPS_2__": inline_svg("logo.svg", "lk lk-light", "lgAboutL") + inline_svg("logo-dark.svg", "lk lk-dark", "lgAboutD"),
+    "__FAVICON_URI__": "data:image/svg+xml;base64," + base64.b64encode(read(BRAND / "logo-mark.svg").encode()).decode(),
+}
+for k, v in logos.items():
+    if page.count(k) != 1:
+        sys.exit(f"placeholder {k} found {page.count(k)} times")
+    page = page.replace(k, v)
 for k, v in parts.items():
     if page.count(k) != 1:
         sys.exit(f"placeholder {k} found {page.count(k)} times")
     page = page.replace(k, v)
-page = page.replace("__APP_NAME__", APP_NAME).replace("__APP_VERSION__", APP_VERSION).replace("__APP_TAGLINE__", APP_TAGLINE)
+demo = read(TESTDATA / "demo_tree.nwk").strip().replace("\\", "").replace("'", "")
+page = page.replace("__APP_NAME__", APP_NAME).replace("__APP_VERSION__", APP_VERSION).replace("__APP_TAGLINE__", APP_TAGLINE).replace("__APP_URL__", APP_URL).replace("__DEMO_NWK__", demo)
 left = sorted(set(re.findall(r"__[A-Z][A-Z_]+__", page)) - {"__app", "__proto__"})
 left = [x for x in left if x not in ("__dirname", "__filename")]
 if left:

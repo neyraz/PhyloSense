@@ -33,22 +33,63 @@
 </tbody>
 </table></div>
 <p>What it does <strong>not</strong> do yet: build trees from whole genomes (core-genome alignments, many concatenated genes, or genome distances such as ANI). For a species tree from genomes, use a dedicated genome pipeline; PhyloSense is ideal for single genes and protein families.</p>
-<p><strong>Privacy.</strong> The alignment and tree programs (MAFFT 7.525, FastTree 2.2.0 and IQ-TREE 3.1.4) run on your own computer, inside the page. Your sequences are never uploaded. Only the <em>Search</em>, <em>Fetch</em> and <em>Get taxonomy</em> buttons use the internet, and they send only your search words, accession numbers or organism names to UniProt or NCBI.</p>
+<p><strong>Privacy.</strong> The alignment and tree programs (MAFFT 7.525, FastTree 2.2.0 and IQ-TREE 3.1.4) run on your own computer, inside the page. Your sequences stay on your computer, with two exceptions that you start yourself: <strong>BLAST</strong> sends the one protein you search with to EMBL-EBI, and <strong>Protein domains</strong> sends a checksum of each protein (a short fingerprint calculated from the sequence, not the sequence itself) to UniProt. <em>Search</em>, <em>Fetch</em> and <em>Get taxonomy</em> send only your search words, accession numbers or organism names to UniProt or NCBI.</p>
 <h2 id="g-quick-start-5-minutes">Quick start (5 minutes)</h2>
 <ol>
-<li><strong>Sequences.</strong> Click <em>34 class A PBPs (protein)</em> to load the example (or add your own, see below).</li>
+<li><strong>Sequences.</strong> On the Home screen, click <strong>Try the example</strong> (34 class A penicillin-binding proteins), or <strong>Start a new tree</strong> and add your own (see below).</li>
 <li><strong>Alignment.</strong> Open the <em>Alignment</em> step, keep <em>Auto</em> and click <strong>Align</strong>.</li>
 <li><strong>Tree.</strong> Open the <em>Tree</em> step, choose <strong>Fast: FastTree</strong> and click <strong>Build tree</strong>.</li>
 <li><strong>Colour it.</strong> Click <strong>Get taxonomy</strong>, then <strong>Colour clades by group</strong>, then <strong>Elegant look</strong>.</li>
-<li><strong>Export.</strong> Click <strong>Figure…</strong> and save a PDF, SVG or PNG. Click <strong>Save project</strong> to keep everything.</li>
+<li><strong>Export.</strong> Click <strong>Figure for a paper…</strong> and save a PDF, SVG or PNG. Click <strong>Save</strong> to keep everything in one session file.</li>
 </ol>
+<p>Click the PhyloSense logo at any time to go back to the Home screen; your work stays as it is, and <em>Continue where you left off</em> takes you back.</p>
+<h2 id="g-finding-your-way-around">Finding your way around</h2>
+<p>The three steps (<em>Sequences</em>, <em>Alignment</em> and <em>Tree</em>) are the large buttons at the top; each one shows what is done so far. On every step, the <strong>options panel</strong> on the left holds all the settings of that step, grouped in categories:</p>
+<div class="gtable"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Categories in the options panel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sequences</td>
+<td>Paste or open files · UniProt, NCBI and BLAST · Examples · Sequence type · Taxonomy and groups · Select and clean up</td>
+</tr>
+<tr>
+<td>Alignment</td>
+<td>Align with MAFFT · Gappy columns · Colours and numbering · Motifs · Download</td>
+</tr>
+<tr>
+<td>Tree</td>
+<td>Build a tree · Your trees · Layout · Look · Branch support · Colours and groups · Data beside the tree · Alignment beside the tree · Ancestral residues · Export and styles</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>Click a category name to open or close it. PhyloSense remembers which categories you keep open.</li>
+<li>The panel scrolls on its own, so the tree or the alignment stays in view while you change settings.</li>
+<li>The small button at the top right of the panel folds it into a narrow strip of icons, which gives the tree or alignment the full width. Click an icon to open that category again.</li>
+</ul>
+<h3 id="g-several-sessions-at-once">Several sessions at once</h3>
+<p>Each session (one set of sequences with its alignment and trees) has its own <strong>tab</strong> at the top of the page, next to the logo, so you can work on several protein families or genes side by side.</p>
+<ul>
+<li><strong>+</strong> (or Alt+N) opens a new, empty session in a new tab. <strong>Open…</strong> opens a saved session in a new tab.</li>
+<li>Click a tab to switch to it. Click the name of the session you are in to rename it; the name is used for file names.</li>
+<li><strong>✕</strong> on a tab (or a click with the middle mouse button) closes that session. If it has changes that are not saved to a file, PhyloSense asks first; a copy stays under <em>Recent sessions</em> on the Home screen.</li>
+<li>An alignment, a tree build or a BLAST search <strong>keeps running when you switch</strong> to another session. Its tab shows a spinning circle while it runs and a green dot when it has finished; the result goes into its own session.</li>
+<li>The programs work on <strong>one job at a time</strong>: one alignment and one tree build at once, across all sessions. While one runs, the <em>Align</em> or <em>Build tree</em> button of the other sessions is greyed out, and pointing at it tells you which session is using the program. A BLAST search can run in each session.</li>
+<li>Quick tasks (<em>Fetch</em>, <em>Search</em>, <em>Get taxonomy</em>, <em>Protein domains</em>, adding BLAST hits, <em>Ancestral residues</em>, reading files) finish within seconds, before you can switch.</li>
+</ul>
 <h2 id="g-step-1-add-sequences">Step 1: Add sequences</h2>
-<h3 id="g-four-ways-to-add-sequences">Four ways to add sequences</h3>
+<h3 id="g-ways-to-add-sequences">Ways to add sequences</h3>
 <ul>
 <li><strong>Paste</strong> FASTA text into the <em>Paste</em> box and click <em>Add pasted sequences</em>. A FASTA record is a line starting with <code>&gt;</code> (the name) followed by the sequence.</li>
 <li><strong>Files.</strong> Drop FASTA files anywhere on the page or click <em>Choose files…</em> (<code>.fa</code>, <code>.fasta</code>, <code>.fas</code>, <code>.faa</code>, <code>.fna</code>, <code>.ffn</code>, <code>.txt</code>, <code>.aln</code>).</li>
 <li><strong>Accessions.</strong> In <em>From UniProt or NCBI → Accessions</em>, type accession numbers (one per line or separated by commas) and click <strong>Fetch</strong>. <em>Detect database</em> recognises UniProt (for example <code>P02918</code>), NCBI Protein (<code>WP_…</code>, <code>NP_…</code>, <code>XP_…</code>) and treats the rest as NCBI Nucleotide.</li>
 <li><strong>Search.</strong> In <em>From UniProt or NCBI → Search</em>, type what you want, choose a database and click <strong>Search</strong>. Tick the hits you want and click <strong>Add selected</strong>.</li>
+<li><strong>BLAST.</strong> In <em>From UniProt or NCBI → BLAST</em>, choose one of your proteins (or paste one) and click <strong>BLAST</strong> to collect its relatives (see below).</li>
 </ul>
 <div class="gtable"><table>
 <thead>
@@ -82,6 +123,15 @@
 </tbody>
 </table></div>
 <p>Records longer than 100,000 letters (usually whole genomes) are shown greyed out and cannot be added. Narrow searches give better trees than very large ones: 20–200 well-chosen sequences is a good range.</p>
+<h3 id="g-blast-a-data-set-from-one-protein">BLAST: a data set from one protein</h3>
+<p>BLAST finds proteins that are similar to one protein of yours, which is the usual way to collect a protein family. PhyloSense sends that protein to the EMBL-EBI Job Dispatcher, which runs NCBI BLAST+ (blastp) and returns the hits. A search usually takes 1–5 minutes; you can keep working meanwhile, also in another session.</p>
+<ul>
+<li><strong>Query</strong>: one of your proteins (protein-coding DNA is translated first), or a protein sequence you paste.</li>
+<li><strong>Database</strong>: <em>UniProtKB/Swiss-Prot</em> (reviewed, well annotated), <em>UniProtKB</em> for bacteria or for all organisms, or <em>UniRef90</em> / <em>UniRef50</em>, which keep one representative of each cluster of sequences that are at least 90% or 50% identical (a quick way to avoid near-duplicates).</li>
+<li><strong>Hits and E-value</strong>: how many hits to report and how strict to be. The E-value is the number of hits at least this good expected by chance; 1e-5 or lower is a common cut-off for homologs.</li>
+<li><strong>E-mail</strong>: EBI asks for an address and uses it only if there is a problem with the job. <strong>Taxon ID</strong> (optional) limits the search to one group, for example 2 for Bacteria or 1224 for Pseudomonadota (NCBI Taxonomy numbers).</li>
+</ul>
+<p>The hits table shows each hit's <strong>identity</strong> (in its best local alignment), its <strong>coverage</strong> of your query and the <strong>E-value</strong>. Hits with at least 30% identity and 60% coverage are ticked; change the limits and click <strong>Select matching</strong>, optionally with <strong>one per species</strong>. When you pasted the query, <strong>add my query too</strong> adds it to your sequences. <strong>Add selected</strong> downloads the full sequences from UniProt. Low coverage often means a fragment or a protein that shares only one domain with yours; check the length histogram and the <em>Checks</em> column afterwards.</p>
 <h3 id="g-names">Names</h3>
 <p>PhyloSense makes short, readable names: UniProt records become <em>Organism gene (accession)</em>, NCBI proteins become <em>Organism (accession)</em>, and other files keep the first word of the FASTA header. The full header is kept as the description. You can <strong>edit any name</strong> in the <em>Your sequences</em> table; names must be unique so you can tell tips apart.</p>
 <h3 id="g-sequence-type">Sequence type</h3>
@@ -157,7 +207,7 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 <li><strong>Colour</strong>: <em>By conservation</em> shades each residue that matches the most common residue of its column, darker when more sequences share it (from 40%, 60% and 80% of the sequences); <em>By chemistry</em> (ClustalX-like) colours residues by type (hydrophobic, charged, polar…) where most of the column has that type; <em>By hydrophobicity</em> shows hydrophobic residues in orange and hydrophilic ones in blue; <em>Nucleotides</em> colours A, C, G and T.</li>
 <li>The <strong>logo</strong> above the alignment shows the information content of each column in bits: tall letters mark conserved positions, short stacks mark variable ones.</li>
 <li><strong>Number by</strong> a sequence numbers the columns by that sequence's own positions, so you can find residue 62 of your protein.</li>
-<li><strong>Find motif</strong> highlights a motif in every sequence. Use letters, <code>x</code> for any residue, <code>[ST]</code> for a choice, <code>x(2)</code> for repeats, <code>&lt;</code> for the start and <code>&gt;</code> for the end. Dashes are allowed: <code>S-x-x-K</code> is the same as <code>SxxK</code>. Saved motifs appear as chips you can click again.</li>
+<li><strong>Motifs</strong> highlights a motif in every sequence: type it and click <strong>Find</strong>. Use letters, <code>x</code> for any residue, <code>[ST]</code> for a choice, <code>x(2)</code> for repeats, <code>&lt;</code> for the start and <code>&gt;</code> for the end. Dashes are allowed: <code>S-x-x-K</code> is the same as <code>SxxK</code>. Saved motifs appear as chips you can click again.</li>
 </ul>
 <h3 id="g-removing-gappy-columns-trimming">Removing gappy columns (trimming)</h3>
 <p>By default, columns where <strong>more than 50% of the sequences have a gap</strong> are removed before building trees (they are shaded in the alignment view). Such columns are mostly insertions in a few sequences and add noise rather than signal. Lower the threshold (for example 20%) to keep only well-aligned columns of divergent families; raise it (or untick it) for very similar sequences where every site matters. In the protein-coding mode, whole codons are kept or removed. The metrics above the alignment show how many columns go to the tree programs, and both the full and the trimmed alignment can be downloaded.</p>
@@ -206,7 +256,11 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 </table></div>
 <p><strong>Which one?</strong> Start with FastTree to check that the sequences and alignment make sense. Build the final tree with IQ-TREE and the default <em>ModelFinder</em> plus <em>1000 ultrafast bootstraps</em> (add SH-aLRT for a second, independent support value).</p>
 <p><strong>ModelFinder</strong> compares many substitution models and picks the one with the best Bayesian information criterion (BIC). For proteins, <em>common protein models (LG, WAG, JTT, Q.pfam)</em> is fast and usually enough; <em>all protein models</em> tests many more and is slower. <strong>Seed</strong> makes an IQ-TREE run repeatable: the same data, settings and seed give the same tree.</p>
-<p><strong>While it runs.</strong> The live panel shows the stages and the log-likelihood (higher is better); the curve flattening out means the search is converging. The engines run on a single processor core, so keep the browser tab in front: browsers slow down background tabs. <strong>Stop</strong> cancels the run.</p>
+<p><strong>While it runs.</strong> The live panel shows the stages and the log-likelihood (higher is better); the curve flattening out means the search is converging. You can switch to another session in PhyloSense meanwhile, but keep the PhyloSense window or browser tab itself in front: browsers slow down background tabs. <strong>Stop</strong> cancels the run.</p>
+<p><strong>Searches side by side.</strong> In the browser, one IQ-TREE search uses one processor core. (On the command line IQ-TREE can share one search between cores with threads, but browsers allow that kind of shared memory only on specially configured web servers, not on GitHub Pages or for a file on your disk.) If your computer has several cores, <strong>Searches side by side</strong> runs that many complete searches at the same time, each with a different random seed, and keeps the tree with the best log-likelihood. ModelFinder runs once before them, so all searches use the same model. With enough free cores this takes about as long as one search but explores more trees, which helps with difficult data. The <em>Report</em> starts with the model table and the log-likelihood of every search, and <em>Run details</em> gives the seed of the kept search, so the same tree can be made again with a single run. Leave it at 1 for a normal IQ-TREE run.</p>
+<h3 id="g-open-a-tree-made-elsewhere">Open a tree made elsewhere</h3>
+<p><strong>Open a tree file…</strong> (on the Home screen, and under <em>Build a tree</em> on the Tree page), or dropping the file on the page, opens trees made by other programs: Newick files (<code>.nwk</code>, <code>.newick</code>, <code>.tree</code>, <code>.tre</code>, IQ-TREE's <code>.treefile</code>, <code>.txt</code>), also with several trees in one file, and Nexus files (<code>.nex</code>, <code>.nexus</code>) with or without a translate table. Each tree becomes a card in <em>Your trees</em>; root, colour, collapse, label and export it like any other tree. Support values written at the nodes are kept. <em>Get taxonomy</em>, groups tables and colouring by group work with the tip names (for example names that contain a UniProt or NCBI accession, or <em>Genus_species</em>). Ancestral residues need the alignment, so they are not available for opened trees.</p>
+<h3 id="g-your-trees">Your trees</h3>
 <p><strong>Your trees.</strong> Every tree you build is kept in the <em>Your trees</em> gallery with its method, model, support type, log-likelihood and run time. Click a card to show that tree; download its Newick file or the full IQ-TREE report from the card. <strong>Run details</strong> under the tree gives the methods text for your paper (program versions, alignment method, trimming, model and support).</p>
 <h2 id="g-reading-and-interpreting-a-tree">Reading and interpreting a tree</h2>
 <h3 id="g-parts-of-a-tree">Parts of a tree</h3>
@@ -252,7 +306,7 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 </tr>
 </tbody>
 </table></div>
-<p>These recommendations are for single-gene trees. In PhyloSense, <strong>dots</strong> show support: a filled dot for <em>strong</em> (default ≥ 95), an open dot for <em>moderate</em> (default ≥ 70); change both thresholds next to <em>Support</em>. <em>Numbers</em> shows the values instead. When IQ-TREE computed both SH-aLRT and UFBoot, the marks use the UFBoot value and hovering a node shows both. <strong>Collapse support below</strong> shows weakly supported branches as unresolved (several branches from one node); this changes only the view, never the tree itself.</p>
+<p>These recommendations are for single-gene trees. In PhyloSense, <strong>dots</strong> show support: a filled dot for <em>strong</em> (default ≥ 95), an open dot for <em>moderate</em> (default ≥ 70); change both thresholds in the <em>Branch support</em> category. <em>Numbers</em> shows the values instead. When IQ-TREE computed both SH-aLRT and UFBoot, the marks use the UFBoot value and hovering a node shows both. <strong>Collapse below</strong> shows weakly supported branches as unresolved (several branches from one node); this changes only the view, never the tree itself.</p>
 <h3 id="g-common-pitfalls">Common pitfalls</h3>
 <ul>
 <li><strong>A gene tree is not a species tree.</strong> Gene duplication, horizontal gene transfer (common in bacteria) and gene loss can make a gene's history differ from the organisms' history.</li>
@@ -262,6 +316,7 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 <li><strong>Too little information.</strong> Very similar sequences or short alignments give many weakly supported branches. That is a true limitation of the data, not of the program.</li>
 </ul>
 <h2 id="g-changing-the-look">Changing the look</h2>
+<p>Everything in this section is in the options panel of the Tree page, in the categories <em>Layout</em>, <em>Look</em>, <em>Colours and groups</em>, <em>Data beside the tree</em>, <em>Alignment beside the tree</em> and <em>Export and styles</em>.</p>
 <h3 id="g-layout">Layout</h3>
 <ul>
 <li><strong>Rectangular</strong>: the standard layout; best for reading names and for data columns and the alignment window.</li>
@@ -269,12 +324,11 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 <li><strong>Half circle</strong>: the root at the bottom centre and tips on an arc; an elegant overview for posters and talks.</li>
 <li><strong>Unrooted</strong>: shows relationships without a root. Names that would overlap are fanned out with dotted leader lines.</li>
 </ul>
-<p><strong>Branch lengths / Cladogram</strong> switches between true branch lengths and lined-up tips.</p>
+<p><strong>Branch lengths / Cladogram</strong> switches between true branch lengths and lined-up tips. <strong>Straight / Curved</strong> sets the shape of the branches; <em>Midpoint root</em>, <em>Ladderize</em> and <em>Rooting</em> are here too.</p>
 <h3 id="g-style-and-colour">Style and colour</h3>
 <ul>
 <li><strong>Style</strong>: <em>Publication</em> (black on white, coloured bands), <em>Presentation</em> (thicker, coloured branches) or <em>Dark</em>.</li>
-<li><strong>Branches</strong>: <em>Straight</em> or <em>Curved</em>.</li>
-<li><strong>Clade colour</strong>: <em>Bands</em> shade a coloured clade from its node to the names; <em>Wedges</em> shade it from the root outwards.</li>
+<li><strong>Clade shading</strong> (in <em>Colours and groups</em>): <em>Bands</em> shade a coloured clade from its node to the names; <em>Wedges</em> shade it from the root outwards.</li>
 <li><strong>Names</strong>: untick to hide the names and show small dots instead (hover a dot to see the name).</li>
 <li><strong>Palette</strong>: <em>Colour-blind safe</em> (based on the Okabe–Ito colours, the default) or <em>Vibrant</em>. Clade colours made from groups follow the palette.</li>
 <li><strong>Elegant look</strong> applies a half circle, curved branches, coloured wedges, a cladogram and no names in one click; <strong>Classic look</strong> goes back to a rectangular tree with branch lengths and names.</li>
@@ -288,21 +342,63 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 </ul>
 <h3 id="g-data-next-to-the-tree">Data next to the tree</h3>
 <ul>
-<li><strong>Data columns</strong>: show groups as colour strips (rings in circular layouts) and numbers (length, GC content, gaps, or any number column from your table) as bars or heatmaps.</li>
-<li><strong>Alignment beside tree</strong> (rectangular layout): shows a window of the alignment next to the names, for example around a saved motif.</li>
+<li><strong>Data beside the tree</strong>: show groups as colour strips (rings in circular layouts) and numbers (length, GC content, gaps, or any number column from your table) as bars or heatmaps.</li>
+<li><strong>Alignment beside the tree</strong> (rectangular layout): shows a window of the alignment next to the names, for example around a saved motif.</li>
 <li><strong>Find sequences</strong>: type part of a name to highlight matching tips.</li>
 <li><strong>Zoom</strong> with the buttons or Ctrl + mouse wheel; drag to move; the minimap shows where you are. Hover a name to trace its path to the root.</li>
-<li><strong>Saved styles</strong> store the current look under a name and apply it to other trees and projects.</li>
+<li><strong>Saved styles</strong> (in <em>Export and styles</em>) store the current look under a name and apply it to other trees and sessions.</li>
 </ul>
+<h2 id="g-protein-domains">Protein domains</h2>
+<p><strong>Protein domains</strong> (Tree page, <em>Data beside the tree</em>) draws a diagram of every protein beside the tree, in the rectangular layout: a grey line for the protein and coloured boxes for its Pfam domains, one colour per domain family, with a legend. It shows at a glance which clades share a domain architecture, for example which penicillin-binding proteins have an extra C-terminal domain.</p>
+<p>How it works: PhyloSense calculates a checksum (CRC64) of each protein and looks it up in UniParc, UniProt's archive of all known protein sequences, which returns the Pfam domains of exactly that sequence. Only the checksums are sent. Proteins that are not in UniProt (for example new sequences from your own genomes) get no diagram; the message says how many were found. Protein-coding DNA is translated first. Hover a box to see the domain and its positions, and use the <em>Data beside the tree</em> category to show or hide the diagrams.</p>
+<h2 id="g-ancestral-residues">Ancestral residues</h2>
+<p><strong>Ancestral residues</strong> estimates which residue most probably sat at chosen positions in each ancestor (each inner node) of the tree.</p>
+<ol>
+<li>Choose the <strong>positions</strong>: a saved motif (for example the SxxK active-site motif of penicillin-binding proteins) or positions you type. Typed positions are alignment columns, or positions in a sequence when the alignment is numbered by that sequence (<em>Number by</em> on the Alignment page). Up to 40 positions at a time.</li>
+<li>Click <strong>Reconstruct</strong>. IQ-TREE keeps the topology of the tree, re-estimates its branch lengths and model parameters, and calculates for every inner node the probability of each residue at each position (empirical Bayesian reconstruction; Yang, Kumar &amp; Nei 1995). For IQ-TREE trees the model of the tree is used; for the other methods LG+G4 (proteins) or GTR+F+G4 (DNA), or the FastTree model.</li>
+<li>The residues appear at the inner nodes, by default only <strong>where they change</strong> (at the deepest nodes and wherever a node differs from the node before it), which marks the branches on which substitutions happened. Choose <em>at every inner node</em> to see all of them.</li>
+</ol>
+<p>The colour gives the confidence: dark when the probability is at least 0.95 at every chosen position, orange for 0.70–0.95, red below 0.70. Hover a node to see the most likely residue at each position with its probability, and the second most likely one when the first is below 0.95. <strong>Download CSV</strong> saves the table for all nodes.</p>
+<p>How to read it: the reconstruction depends on the tree and the model. Probabilities below about 0.7 mean that two or more residues are nearly equally likely, often at variable positions or deep nodes. Which node is the common ancestor of all depends on the root, so place the root with an outgroup when the deep ancestors matter. Gaps count as missing data, so a node can show a residue at a position where some of its descendants have a gap.</p>
 <h2 id="g-figures-and-export">Figures and export</h2>
-<p><strong>Figure…</strong> prepares a publication figure. Choose the width (one journal column 85 mm, 1.5 columns 120 mm, two columns 175 mm, or custom), the font and the text size in points, and whether to show the legend and the scale bar. The preview shows the result at that size. Save as <strong>SVG</strong> (editable in Inkscape, Illustrator or Affinity Designer), <strong>PDF</strong>, or <strong>PNG</strong> at 300 or 600 dpi. The figure follows the tree view (layout, style, colours, support marks, data columns and the alignment window).</p>
+<p><strong>Figure for a paper…</strong> (in <em>Export and styles</em>) prepares a publication figure. Choose the width (one journal column 85 mm, 1.5 columns 120 mm, two columns 175 mm, or custom), the font and the text size in points, and whether to show the legend and the scale bar. The preview shows the result at that size. Save as <strong>SVG</strong> (editable in Inkscape, Illustrator or Affinity Designer), <strong>PDF</strong>, or <strong>PNG</strong> at 300 or 600 dpi. The figure follows the tree view (layout, style, colours, support marks, data columns and the alignment window).</p>
 <p>Other exports: <strong>SVG</strong> and <strong>PNG</strong> of the current view, <strong>Print / PDF</strong>, and <strong>Newick</strong> (the tree as text with your names, for iTOL, FigTree, R or Python). The alignment page downloads the full and the trimmed alignment as FASTA.</p>
-<h2 id="g-projects-limits-and-privacy">Projects, limits and privacy</h2>
+<h2 id="g-sessions-autosave-and-installing">Sessions, autosave and installing</h2>
 <ul>
-<li><strong>Save project</strong> stores everything (sequences, groups table, alignment, all trees, colours and settings) in one <code>.json</code> file on your computer. <strong>Open project…</strong> loads it again; <strong>New</strong> starts over.</li>
+<li><strong>Save</strong> stores everything of the session you are in (sequences, groups table, alignment, all trees, colours, domains, ancestral residues and settings) in one file. The first time, PhyloSense asks which kind of file to make:</li>
+</ul>
+<div class="gtable"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Size</th>
+<th>How it opens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Session file</strong> (<code>.phylosense</code>)</td>
+<td>Small (usually tens of kilobytes)</td>
+<td>With <strong>Open…</strong> or by dropping it on the page; with a double-click once PhyloSense is installed as an app</td>
+</tr>
+<tr>
+<td><strong>Double-click file</strong> (<code>.html</code>)</td>
+<td>About 4 MB, because it holds a copy of PhyloSense</td>
+<td>With a double-click on any computer: it opens in the web browser with your session, without installing anything. Also with <strong>Open…</strong> or by dropping it on the page</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>The double-click file is handy for sending a tree to a colleague or keeping a finished project together with the program version that made it. After the first time, <strong>Save</strong> (Ctrl+S) updates the same file and <strong>Save as…</strong> (Ctrl+Shift+S) makes a copy under a new name, or in the other kind. Browsers that cannot write files directly (such as Firefox) download the file instead. A dot next to <em>Save</em> and on the session's tab means there are unsaved changes.</li>
+<li><strong>Updating a double-click file.</strong> When you open a double-click file, the browser shows the session but cannot write to that file on its own. The first <strong>Save</strong> asks where to save and suggests the same file name: choose the same file to update it.</li>
+<li><strong>Open…</strong> (Ctrl+O) opens a <code>.phylosense</code> session, a double-click <code>.html</code> file, or a <code>.json</code> project from PhyloSense 2.0 or Cladex, in a new tab; you can also drop the files on the page. If that session is already open, PhyloSense asks before opening a second copy. <strong>+</strong> starts an empty session.</li>
+<li><strong>Autosave.</strong> A few seconds after every change, PhyloSense also keeps a copy of each open session in this browser. The Home screen lists the last ten under <strong>Recent sessions</strong>; click one to carry on. This copy is a safety net, not a backup: it stays in this browser profile only and disappears when the browser data are cleared, so save important work to a file.</li>
+<li><strong>Home screen.</strong> Click the PhyloSense logo to see it at any time; nothing is lost.</li>
+<li><strong>Install as an app.</strong> Open the online version (neyraz.github.io/PhyloSense) in Edge or Chrome and click <strong>Install</strong> (on the Home screen or in the address bar). PhyloSense then has its own window and Start-menu entry, works offline, and can open <code>.phylosense</code>, FASTA and tree files that you double-click (the browser asks for your permission the first time); a session you double-click opens in a new tab of the open PhyloSense window. The single <code>PhyloSense.html</code> file works offline too, but browsers install apps only from a web site.</li>
+<li><strong>Light or dark.</strong> The theme button at the top right switches with one click; right-click it to follow your computer's setting again.</li>
 <li><strong>Offline</strong>: once the page has loaded, aligning and tree building work without internet.</li>
-<li><strong>Size</strong>: a few hundred sequences of typical gene or protein length work well. IQ-TREE runs on one processor core in the browser, so very large sets take long; use FastTree for them.</li>
-<li><strong>Network use</strong>: only <em>Search</em>, <em>Fetch</em> and <em>Get taxonomy</em> connect to UniProt (rest.uniprot.org) and NCBI (eutils.ncbi.nlm.nih.gov), sending only search words, accessions or organism names.</li>
+<li><strong>Size</strong>: a few hundred sequences of typical gene or protein length work well. Each IQ-TREE search runs on one processor core in the browser, so very large sets take long; use FastTree for them.</li>
+<li><strong>Network use</strong>: only <em>Search</em>, <em>Fetch</em> and <em>Get taxonomy</em> (UniProt, rest.uniprot.org; NCBI, eutils.ncbi.nlm.nih.gov), <em>BLAST</em> (EMBL-EBI, www.ebi.ac.uk) and <em>Protein domains</em> (UniProt) connect to the internet.</li>
 </ul>
 <h2 id="g-how-to-cite">How to cite</h2>
 <p>Please cite the programs and methods you used (the <em>Run details</em> text lists them):</p>
@@ -315,6 +411,11 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 <li><strong>SH-aLRT</strong>: Guindon S, Dufayard JF, Lefort V, Anisimova M, Hordijk W, Gascuel O (2010) New algorithms and methods to estimate maximum-likelihood phylogenies: assessing the performance of PhyML 3.0. <em>Syst Biol</em> 59(3):307–321. doi:10.1093/sysbio/syq010</li>
 <li><strong>Neighbor-Joining</strong>: Saitou N, Nei M (1987) The neighbor-joining method: a new method for reconstructing phylogenetic trees. <em>Mol Biol Evol</em> 4(4):406–425.</li>
 <li><strong>Bootstrap</strong>: Felsenstein J (1985) Confidence limits on phylogenies: an approach using the bootstrap. <em>Evolution</em> 39(4):783–791. doi:10.1111/j.1558-5646.1985.tb00420.x</li>
+<li><strong>Ancestral reconstruction</strong>: Yang Z, Kumar S, Nei M (1995) A new method of inference of ancestral nucleotide and amino acid sequences. <em>Genetics</em> 141(4):1641–1650. doi:10.1093/genetics/141.4.1641</li>
+<li><strong>BLAST+</strong>: Camacho C, Coulouris G, Avagyan V, Ma N, Papadopoulos J, Bealer K, Madden TL (2009) BLAST+: architecture and applications. <em>BMC Bioinformatics</em> 10:421. doi:10.1186/1471-2105-10-421</li>
+<li><strong>EMBL-EBI Job Dispatcher</strong> (runs BLAST): Madeira F, Madhusoodanan N, Lee J, Eusebi A, Niewielska A, Tivey ARN, Lopez R, Butcher S (2024) The EMBL-EBI Job Dispatcher sequence analysis tools framework in 2024. <em>Nucleic Acids Res</em> 52(W1):W521–W525. doi:10.1093/nar/gkae241</li>
+<li><strong>Pfam</strong> (protein domains): Paysan-Lafosse T, Andreeva A, Blum M, et al. (2025) The Pfam protein families database: embracing AI/ML. <em>Nucleic Acids Res</em> 53(D1):D523–D534. doi:10.1093/nar/gkae997</li>
+<li><strong>UniProt</strong> (sequences, taxonomy, UniParc): The UniProt Consortium (2025) UniProt: the Universal Protein Knowledgebase in 2025. <em>Nucleic Acids Res</em> 53(D1):D609–D617. doi:10.1093/nar/gkae1010</li>
 </ul>
 <p>Substitution models (cite the one in your <em>Run details</em>):</p>
 <ul>
@@ -331,9 +432,12 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 <h2 id="g-glossary">Glossary</h2>
 <ul>
 <li><strong>Alignment</strong>: sequences arranged in rows so that each column holds homologous positions.</li>
+<li><strong>Ancestral reconstruction</strong>: estimating the residues of ancestors (inner nodes) from the tree, the model and the present-day sequences.</li>
 <li><strong>Bootstrap</strong>: repeating the analysis on resampled alignment columns; the support of a clade is the percentage of repeats that recover it.</li>
 <li><strong>Clade</strong>: an ancestor and all its descendants (a monophyletic group).</li>
 <li><strong>Cladogram</strong>: a tree drawn without branch lengths; only the grouping is shown.</li>
+<li><strong>Domain (Pfam)</strong>: a conserved part of a protein with its own fold and often its own function; Pfam groups domains into families.</li>
+<li><strong>E-value</strong>: in BLAST, the number of hits at least this good expected by chance in a database of this size; smaller is more significant.</li>
 <li><strong>Gamma (+G)</strong>: lets some sites evolve faster than others, which is almost always the case.</li>
 <li><strong>Homolog / ortholog / paralog</strong>: homologs share an ancestor; orthologs were separated by a speciation, paralogs by a gene duplication.</li>
 <li><strong>Log-likelihood</strong>: how probable the data are under a tree and model; higher (closer to zero) is better for the same data.</li>

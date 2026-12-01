@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.2 (1 December 2026)
+
+**Simpler screens**
+- All options of each step are now in a **left panel**, grouped in categories that open and close (for example *Build a tree*, *Layout*, *Look*, *Branch support*, *Colours and groups*, *Data beside the tree*, *Ancestral residues*, *Export and styles*). Nothing was removed.
+- The panel scrolls on its own and stays in view; it folds into a strip of icons to give the tree the full width. PhyloSense remembers which categories you keep open.
+
+**Several sessions at once**
+- Each session has its own **tab** at the top; **+** (Alt+N) opens a new one, and **Open…** opens saved sessions in new tabs.
+- An alignment, a tree build or a BLAST search **keeps running** while you work in another session; the tab shows when it is running and when it has finished.
+
+**Session files**
+- **Save** now offers two kinds of file: the small **`.phylosense`** session file, or a **double-click `.html` file** that holds PhyloSense together with the session and opens it on any computer, without installing anything.
+- Both kinds open with **Open…** and by dropping them on the page; the installed app opens a double-clicked `.phylosense` file in a new tab.
+
+**Logo**
+- The same logo (the circuit-style tree with five coloured ends) is now used everywhere: the header, the browser tab icon, the app icons, the README and the social preview.
+
+## 2.1 (1 December 2026)
+
+**Home and sessions**
+- A **Home screen** explains what PhyloSense does, shows *Continue where you left off*, the recent sessions and how to install the app. Click the logo at any time to return to it; nothing is lost.
+- Sessions are saved in PhyloSense's own **`.phylosense` format** (one compressed file). **Save** writes back to the same file (Ctrl+S), **Save as…** makes a copy (Ctrl+Shift+S), **Open…** (Ctrl+O) also reads 2.0 and Cladex projects.
+- **Autosave**: a copy of your work is kept in the browser a few seconds after every change; the last ten sessions are listed on the Home screen.
+- **Install as an app** from the Home screen when PhyloSense is opened from its web address; the installed app opens `.phylosense`, FASTA and tree files.
+- **One click** switches between light and dark (right-click to follow the computer again).
+
+**New analyses**
+- **BLAST** one protein at EMBL-EBI (NCBI BLAST+, blastp) against UniProtKB/Swiss-Prot, UniProtKB (bacteria or all) or UniRef90/50; filter the hits by identity, coverage and one per species, and add them with your query.
+- **Open tree files**: Newick (also several trees per file) and Nexus with translate tables, to colour, root, label and export trees made elsewhere.
+- **Protein domains**: Pfam domain diagrams beside the tree, looked up in UniParc by checksum (the sequences are not sent).
+- **Ancestral residues**: IQ-TREE reconstructs the most likely residues at a motif or chosen positions on every inner node; shown where they change (or at every node), coloured by probability, with a CSV table.
+- **Searches side by side**: run several complete IQ-TREE searches at once, one per processor core, after one ModelFinder run, and keep the tree with the best log-likelihood.
+
 ## 2.0 (30 November 2026): PhyloSense
 
 The app has a new name, PhyloSense (earlier versions were called Cladex), a new logo and the tagline *Align. Analyze. Visualize.*

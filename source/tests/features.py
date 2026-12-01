@@ -1,12 +1,13 @@
 import json, sys
 from playwright.sync_api import sync_playwright
-APP = "file:///home/claude/treeapp/dist/PhyloSense.html"
+APP = "file:///home/claude/treeapp/dist/PhyloSense.html#seqs"
 theme = sys.argv[1] if len(sys.argv) > 1 else 'light'
 O = "out/f_" + theme + "_"
 res = {}
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome")
     ctx = b.new_context(viewport={"width": 1366, "height": 900}, color_scheme=theme, accept_downloads=True)
+    ctx.add_init_script("try { localStorage.setItem('PhyloSense-sections', JSON.stringify({'*': true})) } catch (e) {}")   # 2.2: every options section in the side panels starts open
     pg = ctx.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
     pg.on("console", lambda m: errs.append(m.type + ": " + m.text) if m.type == "error" else None)
@@ -50,14 +51,14 @@ with sync_playwright() as p:
     clade_node().click(); pg.wait_for_timeout(200)
     pg.click("#menu button:has-text('Name this clade')"); pg.wait_for_timeout(500)
     # data columns: group strip + length bars + numeric heatmap
-    pg.click("#colsPop summary"); pg.wait_for_timeout(200)
+    pg.evaluate("document.getElementById('colsPop').open = true"); pg.wait_for_timeout(200)
     for key in ["meta:organism group", "len", "meta:test value"]:
         pg.check(f"#colsBody input[data-key='{key}']"); pg.wait_for_timeout(150)
     pg.select_option("#colsBody select[data-type='meta:test value']", "heat"); pg.wait_for_timeout(200)
     pg.click("#vSearch")  # close popover
     pg.check("#vAlign"); pg.wait_for_timeout(300)
     # alignment window beside the tree at the SxxK motif
-    pg.click("#alnPop summary"); pg.wait_for_timeout(200)
+    pg.evaluate("document.getElementById('alnPop').open = true"); pg.wait_for_timeout(200)
     pg.select_option("#apWin", "motif:SxxK"); pg.wait_for_timeout(400)
     pg.click("#vSearch")
     tip = pg.query_selector("#treeBox text.tip"); tb = tip.bounding_box()
@@ -103,8 +104,10 @@ with sync_playwright() as p:
     pg.click("#segLayout button[data-v='unrooted']"); pg.wait_for_timeout(400)
     res['unrooted_tips'] = pg.evaluate("() => document.querySelectorAll('#treeBox text.tip').length")
     # project save and reopen keeps the new settings
-    with pg.expect_download() as d: pg.click("#btnSave")
-    proj = json.load(open(d.value.path()))
+    pg.evaluate("window.showSaveFilePicker = undefined")   # the download fallback (no system dialog in tests)
+    with pg.expect_download() as d: pg.click("#btnSave"); pg.click("#menu [data-kind=phylosense]")   # 2.2: the first Save asks for the kind of file
+    import gzip
+    proj = json.loads(gzip.decompress(open(d.value.path(), 'rb').read()))
     res['saved_view'] = {k: proj['view'][k] for k in ('style', 'support', 'align', 'columns')}
     res['saved_motifs'] = [m['pattern'] for m in proj['motifs']]
     res['steps'] = [pg.inner_text(f".step[data-tab='{t}'] small") for t in ('seqs', 'aln', 'tree')]

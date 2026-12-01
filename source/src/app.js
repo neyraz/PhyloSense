@@ -4,7 +4,8 @@
              10 project files · 11 start-up */
 (() => {
   'use strict';
-  const APP = { name: '__APP_NAME__', version: '__APP_VERSION__' };
+  const PAGE_SOURCE = document.documentElement.outerHTML;   // this page as it was loaded (copied into double-click session files)
+  const APP = { name: '__APP_NAME__', version: '__APP_VERSION__', url: '__APP_URL__' };
   const VERSIONS = { mafft: '7.525', iqtree: '3.1.4', fasttree: '2.2.0' };
 
   // ===================== 1. utilities =====================
@@ -45,6 +46,7 @@
   const hex6 = (c) => (/^#[0-9a-f]{3}$/i.test(c) ? '#' + [...c.slice(1)].map((x) => x + x).join('') : /^#[0-9a-f]{6}$/i.test(c) ? c : '#ffffff');
   const icon = (id, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
   const reducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const UNTITLED = 'Untitled session';         // the name of a new session until it is renamed
   const store = {             // small settings kept in this browser (works without it, too)
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage not available */ } },
@@ -60,20 +62,20 @@
     const dark = pref === 'dark' || (pref === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     const b = $('btnTheme');
-    if (b) { b.innerHTML = icon(pref === 'auto' ? 'auto' : dark ? 'moon' : 'sun'); b.title = 'Colour theme: ' + ({ auto: 'follows your computer', light: 'light', dark: 'dark' })[pref] + ' (click to change)'; }
+    if (b) { b.innerHTML = icon(dark ? 'sun' : 'moon'); b.title = `Switch to ${dark ? 'light' : 'dark'} mode` + (pref === 'auto' ? ' (now following your computer)' : ' · right-click: follow your computer'); b.setAttribute('aria-label', b.title); }
   }
   function themeChanged() {
     applyTheme();
-    if (P) { renderSeqs(); if (!$('tab-aln').hidden && P.alignment) { drawOverview(); drawDetail(); } renderRuns(); drawLive(); }
+    if (P) { renderSeqs(); if (!$('tab-aln').hidden && P.alignment) { drawOverview(); drawDetail(); } renderRuns(); drawLive(); if (!$('tab-home').hidden) renderHome(); }
   }
 
   // ===================== 2. project state =====================
   let P = null;                // the open project (saved to file as JSON)
   let dirty = false;
-  const undoStacks = new Map();  // run id -> earlier tree versions (not saved)
+  let undoStacks = new Map();    // run id -> earlier tree versions (not saved); one map per open session
   function newProject() {
     return { format: 'phylo-tree-builder-project', formatVersion: 1, app: APP.name + ' ' + APP.version,
-      name: 'Untitled project', seqType: 'protein', seqTypeSetByUser: false, seqs: [], nextId: 1,
+      name: UNTITLED, seqType: 'protein', seqTypeSetByUser: false, seqs: [], nextId: 1,
       alignment: null, trim: { on: true, pct: 50 }, runs: [], nextRun: 1, currentRun: null,
       view: defaultView(), meta: null, motifs: [], styles: [], alnView: defaultAlnView() };
   }
@@ -83,9 +85,8 @@
       curved: false, cladeFill: 'band', names: true, palette: 'cb' };
   }
   function defaultAlnView() { return { scheme: 'identity', ref: '', start: 0 }; }
-  function markDirty() { dirty = true; }
-  const running = { aln: null, tree: null };   // what is running now (shown in the step bar)
-  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  function markDirty() { dirty = true; afterChange(); }
+  let running = { aln: null, tree: null };     // what is running now in the session shown (shown in the step bar)
 
   // ===================== 3. engines (Web Workers) =====================
   // Each engine runs in its own worker built from the scripts embedded in this page.
@@ -109,6 +110,7 @@
         if (m.type === 'log' && job.onLog) job.onLog(m.text);
         else if (m.type === 'progress' && job.onProgress) job.onProgress(m.text);
         else if (m.type === 'step' && job.onStep) job.onStep(m.program);
+        else if (m.type === 'early' && job.onEarly) job.onEarly(m);
         else if (m.type === 'done') { eng.job = null; eng.busy = false; setChip('ok', name + ' ready'); job.resolve(m); }
         else if (m.type === 'error') { eng.job = null; eng.busy = false; setChip('ok', name + ' ready'); job.reject(new Error(m.text)); }
       };
@@ -330,7 +332,8 @@
     if (n) { $('pasteBox').value = ''; toast(`Added ${n} sequence(s).`); } else toast('No sequences found. Use FASTA format (lines starting with ">").');
     refreshAlignmentState();
   };
-  async function addFiles(files) {
+  const addFiles = quick('reading the files', addFilesNow);
+  async function addFilesNow(files) {
     let total = 0;
     for (const f of files) total += addRecords(parseFasta(await f.text()), 'file ' + f.name);
     toast(total ? `Added ${total} sequence(s) from ${files.length} file(s).` : 'No FASTA sequences found in the file(s).');
@@ -344,10 +347,16 @@
   window.addEventListener('dragenter', (e) => { if (hasFiles(e)) { dragDepth++; document.body.classList.add('dragging'); } });
   window.addEventListener('dragleave', (e) => { if (hasFiles(e)) { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove('dragging'); } });
   window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
-  window.addEventListener('drop', (e) => {
+  window.addEventListener('drop', async (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
-    if (e.dataTransfer.files.length) { if ($('tab-seqs').hidden) showTab('seqs'); addFiles([...e.dataTransfer.files]); }
+    const files = [...e.dataTransfer.files]; if (!files.length) return;
+    const kind = (f) => { const n = f.name.toLowerCase(); return /\.(phylosense|html?)$/.test(n) || n.endsWith('.treeproject.json') ? 'session' : /\.(nwk|newick|tree|tre|treefile|nex|nexus)$/.test(n) ? 'tree' : 'seq'; };
+    const ses = files.filter((f) => kind(f) === 'session');
+    if (ses.length) { for (const f of ses) await openSessionFile(f, null); return; }   // each session opens in its own tab
+    for (const f of files.filter((x) => kind(x) === 'tree')) importTreeFile(f);
+    const seqs = files.filter((x) => kind(x) === 'seq');
+    if (seqs.length) { if ($('tab-seqs').hidden) showTab('seqs'); addFiles(seqs); }
   });
   $('exPbp').onclick = () => { addRecords(parseFasta(embedded('ex-pbp')), 'example'); toast('Added 34 class A penicillin-binding proteins.'); refreshAlignmentState(); };
   $('exDna').onclick = () => { addRecords(parseFasta(embedded('ex-dna')), 'example'); toast('Added 17 vertebrate DNA sequences.'); refreshAlignmentState(); };
@@ -363,7 +372,7 @@
     if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
     return r.text();
   }
-  $('btnFetch').onclick = async () => {
+  $('btnFetch').onclick = quick('fetching sequences', async () => {
     const ids = [...new Set($('accBox').value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean))];
     if (!ids.length) { toast('Type one or more accession numbers.'); return; }
     const choice = $('accDb').value, groups = { uniprot: [], protein: [], nuccore: [] };
@@ -391,14 +400,16 @@
     } catch (e) {
       st.textContent = 'Could not fetch: ' + e.message + '. Check the internet connection and the accession numbers.';
     } finally { $('btnFetch').disabled = false; refreshAlignmentState(); }
-  };
+  });
 
   // ---- search UniProt or NCBI and pick the hits to add ----
   let hits = [];                      // last search results: { acc, title, organism, taxid, len, db }
+  let lastHitsInfo = null;            // how they were shown: { total, blast }
   document.querySelectorAll('#segFetch button').forEach((b) => (b.onclick = () => {
     document.querySelectorAll('#segFetch button').forEach((x) => x.classList.toggle('on', x === b));
-    $('fetchAcc').hidden = b.dataset.v !== 'acc'; $('fetchSearch').hidden = b.dataset.v !== 'search';
+    $('fetchAcc').hidden = b.dataset.v !== 'acc'; $('fetchSearch').hidden = b.dataset.v !== 'search'; $('fetchBlast').hidden = b.dataset.v !== 'blast';
     if (b.dataset.v === 'search') $('dbQuery').focus();
+    if (b.dataset.v === 'blast') fillBlastQuery();
   }));
   const DB_TIPS = {
     sprot: 'UniProt understands <code>gene:mrcA</code>, <code>organism_name:Myxococcus</code>, <code>taxonomy_id:1224</code>, <code>length:[600 TO 900]</code>.',
@@ -409,7 +420,7 @@
   $('dbQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnSearch').click(); });
   const MAX_LEN = 100000;             // longer records (genomes) are not offered
   async function ncbiJSON(url) { const r = await fetchText(url); await sleep(380); return JSON.parse(r); }   // NCBI allows ~3 requests per second
-  $('btnSearch').onclick = async () => {
+  $('btnSearch').onclick = quick('the database search', async () => {
     const q = $('dbQuery').value.trim(), where = $('dbWhere').value, max = +$('dbMax').value;
     if (!q) { toast('Type what to search for.'); return; }
     const st = $('fetchStatus'); $('btnSearch').disabled = true; st.textContent = 'Searching…'; $('hitsPanel').hidden = true;
@@ -439,23 +450,39 @@
     } catch (e) {
       st.textContent = 'Search failed: ' + e.message + '. Check the internet connection and the search words.';
     } finally { $('btnSearch').disabled = false; }
-  };
-  function showHits(total) {
+  });
+  function showHits(total, blast) {
+    lastHitsInfo = { total, blast };
     $('hitsPanel').hidden = !hits.length;
+    $('hitsFilters').hidden = !blast; $('hfQueryWrap').hidden = !(blast && blast.pasted);
     if (!hits.length) return;
-    $('hitsTitle').textContent = `${hits.length} of ${total.toLocaleString()} match${total === 1 ? '' : 'es'}` + (total > hits.length ? ' (narrow the search to see others)' : '');
+    $('hitsTitle').textContent = blast ? `${hits.length} BLAST hit${hits.length === 1 ? '' : 's'} for ${blast.name}` : `${hits.length} of ${total.toLocaleString()} match${total === 1 ? '' : 'es'}` + (total > hits.length ? ' (narrow the search to see others)' : '');
+    $('hitsHead').innerHTML = '<tr><th></th><th>Accession</th><th>Protein or sequence</th><th>Organism</th><th class="num">Length</th>' + (blast ? '<th class="num" title="Identical residues in the best local alignment">Identity</th><th class="num" title="Part of your query covered by the alignments">Coverage</th><th class="num">E-value</th>' : '') + '</tr>';
+    const fmtE = (e) => (!isFinite(e) ? '' : e === 0 ? '0' : e < 0.001 ? e.toExponential(0) : String(+e.toPrecision(2)));
     $('hitsBody').innerHTML = hits.map((h, i) => {
       const long = h.len > MAX_LEN;
-      return `<tr class="${long ? 'long' : ''}"><td><input type="checkbox" data-h="${i}" ${long ? 'disabled title="Too long (a genome?)"' : 'checked'}></td><td>${esc(h.acc)}</td><td>${esc(h.title)}</td><td class="org">${esc(h.organism)}</td><td class="num">${h.len.toLocaleString()}</td></tr>`;
+      return `<tr class="${long ? 'long' : ''}"><td><input type="checkbox" data-h="${i}" ${long ? 'disabled title="Too long (a genome?)"' : 'checked'}></td><td>${esc(h.acc)}</td><td>${esc(h.title)}</td><td class="org">${esc(h.organism)}</td><td class="num">${h.len.toLocaleString()}</td>` +
+        (blast ? `<td class="num">${h.ident.toFixed(0)}%</td><td class="num">${h.cover.toFixed(0)}%</td><td class="num">${fmtE(h.evalue)}</td>` : '') + '</tr>';
     }).join('');
+    if (blast) applyHitFilters(); else updateHitsButton();
+  }
+  function applyHitFilters() {             // tick the BLAST hits that pass identity, coverage and one-per-species
+    const minI = +$('hfIdent').value || 0, minC = +$('hfCover').value || 0, one = $('hfOnePer').checked, seen = new Set();
+    for (const c of $('hitsBody').querySelectorAll('input[data-h]')) {
+      const h = hits[+c.dataset.h]; let ok = !c.disabled && h.ident >= minI && h.cover >= minC;
+      const sp = String(h.organism).split(/\s+/).slice(0, 2).join(' ');
+      if (ok && one) { if (seen.has(sp)) ok = false; else seen.add(sp); }
+      c.checked = ok;
+    }
     updateHitsButton();
   }
+  $('hfApply').onclick = applyHitFilters;
   function updateHitsButton() { const n = $('hitsBody').querySelectorAll('input:checked').length; $('hitsAdd').textContent = `Add ${n} selected`; $('hitsAdd').disabled = !n; }
   $('hitsBody').addEventListener('change', updateHitsButton);
   $('hitsAll').onclick = () => { $('hitsBody').querySelectorAll('input:not(:disabled)').forEach((c) => (c.checked = true)); updateHitsButton(); };
   $('hitsNone').onclick = () => { $('hitsBody').querySelectorAll('input').forEach((c) => (c.checked = false)); updateHitsButton(); };
   $('hitsClose').onclick = () => { $('hitsPanel').hidden = true; };
-  $('hitsAdd').onclick = async () => {
+  $('hitsAdd').onclick = quick('downloading the sequences', async () => {
     const chosen = [...$('hitsBody').querySelectorAll('input:checked')].map((c) => hits[+c.dataset.h]);
     if (!chosen.length) return;
     const st = $('fetchStatus'); $('hitsAdd').disabled = true;
@@ -468,18 +495,112 @@
         st.textContent = `Downloading ${Math.min(i + 100, todo.length)} of ${todo.length}…`;
         const text = db === 'uniprot'
           ? await fetchText('https://rest.uniprot.org/uniprotkb/accessions?format=fasta&accessions=' + encodeURIComponent(batch.map((h) => h.acc).join(',')))
-          : await fetchText(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=${db}&rettype=fasta&retmode=text&id=` + encodeURIComponent(batch.map((h) => h.acc).join(',')));
+          : db === 'uniref'
+            ? await fetchText('https://rest.uniprot.org/uniref/stream?format=fasta&query=' + encodeURIComponent(batch.map((h) => 'id:' + h.acc).join(' OR ')))
+            : await fetchText(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=${db}&rettype=fasta&retmode=text&id=` + encodeURIComponent(batch.map((h) => h.acc).join(',')));
         const recs = parseFasta(text);
         for (const r of recs) { const h = batch.find((x) => r.header.includes(x.acc) || r.header.includes(x.acc.replace(/\.\d+$/, ''))); if (h && h.taxid) r.taxid = h.taxid; }
-        got += addRecords(recs, db === 'uniprot' ? 'UniProt' : 'NCBI');
+        got += addRecords(recs, db === 'uniprot' || db === 'uniref' ? 'UniProt' : 'NCBI');
         if (db !== 'uniprot') await sleep(400);
       }
+      if (blastQueryToAdd && !$('hitsFilters').hidden && !$('hfQueryWrap').hidden && $('hfQuery').checked) { got += addRecords([{ header: blastQueryToAdd.name, seq: blastQueryToAdd.seq }], 'BLAST query'); blastQueryToAdd = null; }
       st.textContent = `Added ${got} sequence(s).` + (skipped ? ` ${skipped} already in the project.` : '');
       if (got) $('hitsPanel').hidden = true;
     } catch (e) {
       st.textContent = 'Could not download: ' + e.message + '.';
     } finally { $('hitsAdd').disabled = false; refreshAlignmentState(); }
+  });
+
+  // ---- BLAST one protein at EMBL-EBI (NCBI BLAST+ through EBI's Job Dispatcher REST service) ----
+  const EBI_BLAST = 'https://www.ebi.ac.uk/Tools/services/rest/ncbiblast';
+  let blastQueryToAdd = null;
+  const EMAIL_KEY = APP.name + '-email';
+  function fillBlastQuery() {
+    const prot = P.seqs.filter((x) => x.include);
+    const cur = $('blastQuery').value;
+    $('blastQuery').innerHTML = '<option value="">Paste a protein sequence below</option>' + prot.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+    if (prot.some((x) => x.id === cur)) $('blastQuery').value = cur;
+    $('blastSeq').hidden = !!$('blastQuery').value;
+    if (!$('blastEmail').value) $('blastEmail').value = store.get(EMAIL_KEY, '');
+  }
+  $('blastQuery').onchange = () => { $('blastSeq').hidden = !!$('blastQuery').value; };
+  function blastQuerySeq() {
+    const id = $('blastQuery').value;
+    if (id) {
+      const x = P.seqs.find((q) => q.id === id); if (!x) return null;
+      let seq = x.seq.replace(/[-.\s]/g, '').toUpperCase();
+      if (P.seqType !== 'protein') { if (P.seqType !== 'coding') return { error: 'BLAST here searches proteins: choose a protein or protein-coding sequence.' }; seq = translate(seq).prot; }
+      return { name: x.name, seq: seq.replace(/\*+$/, ''), pasted: false };
+    }
+    const raw = $('blastSeq').value.trim(); if (!raw) return null;
+    const recs = parseFasta(raw); if (!recs.length) return null;
+    const seq = recs[0].seq.toUpperCase().replace(/[^A-Z*]/g, '').replace(/\*+$/, '');
+    if (/^[ACGTUN]+$/.test(seq) && seq.length > 30) return { error: 'This looks like DNA. Paste the protein sequence, or translate it first.' };
+    return { name: recs[0].header && recs[0].header !== 'sequence' ? recs[0].header : 'Query', seq, pasted: true };
+  }
+  // hits from EBI's sequence similarity search JSON
+  function blastHits(j, db, qlen0) {
+    const qlen = +j.query_len || qlen0 || 0;
+    return (j.hits || []).map((h) => {
+      const hs = h.hit_hsps || [], best = hs[0] || {};
+      const iv = hs.map((x) => [Math.min(+x.hsp_query_from, +x.hsp_query_to), Math.max(+x.hsp_query_from, +x.hsp_query_to)]).filter((x) => x.every(isFinite)).sort((a, b) => a[0] - b[0]);
+      let cov = 0, cur = null;
+      for (const [a, b] of iv) { if (!cur || a > cur[1] + 1) { if (cur) cov += cur[1] - cur[0] + 1; cur = [a, b]; } else cur[1] = Math.max(cur[1], b); }
+      if (cur) cov += cur[1] - cur[0] + 1;
+      const es = hs.map((x) => +x.hsp_expect).filter((x) => !isNaN(x));
+      const ur = /^uniref/.test(db) && `${h.hit_id || ''} ${h.hit_acc || ''} ${h.hit_def || ''}`.match(/UniRef(?:50|90|100)_[A-Za-z0-9-]+/);
+      return { acc: ur ? ur[0] : String(h.hit_acc || h.hit_id || '').replace(/^[A-Za-z]+:/, ''), title: String(h.hit_uni_de || h.hit_desc || '').replace(/\s+(OS|n|Tax)=.*$/, ''),
+        organism: String(h.hit_uni_os || h.hit_os || ''), taxid: h.hit_uni_ox ? String(h.hit_uni_ox) : '', len: +h.hit_len || 0,
+        ident: +best.hsp_identity || 0, cover: qlen ? Math.min(100, 100 * cov / qlen) : 0, evalue: es.length ? Math.min(...es) : NaN, db: ur ? 'uniref' : 'uniprot' };
+    }).filter((h) => h.acc);
+  }
+  $('btnBlast').onclick = async () => {
+    const q = blastQuerySeq();
+    if (!q) { toast('Paste a protein sequence or choose one of your sequences.'); return; }
+    if (q.error) { toast(q.error, 5000); return; }
+    if (q.seq.length < 10) { toast('The query is too short for BLAST.'); return; }
+    const email = $('blastEmail').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('EBI asks for an e-mail address to run BLAST (they use it only if there is a problem with your job).', 5000); $('blastEmail').focus(); return; }
+    store.set(EMAIL_KEY, email);
+    const S = cur, proj = P;
+    if (S.blast) return;
+    const db = $('blastDb').value, job = { stop: false }, st = { set textContent(v) { ui.text(S, 'fetchStatus', v); } };
+    const body = new URLSearchParams({ email, program: 'blastp', stype: 'protein', sequence: q.seq, database: db, exp: $('blastExp').value, scores: $('blastMax').value, alignments: $('blastMax').value, title: APP.name });
+    const tax = $('blastTax').value.trim().replace(/\s+/g, '');
+    if (tax) { if (!/^\d+(,\d+)*$/.test(tax)) { toast('The taxon filter needs NCBI taxon ID numbers, for example 2 for Bacteria.'); return; } body.set('taxids', tax); }
+    S.blast = job; jobButtons(); renderSessionTabs(); $('hitsPanel').hidden = true;
+    const t0 = performance.now(), tick = () => fmtTime((performance.now() - t0) / 1000);
+    try {
+      st.textContent = 'Sending the query to EMBL-EBI…';
+      const r = await fetch(EBI_BLAST + '/run', { method: 'POST', body });
+      const id = (await r.text()).trim();
+      if (!r.ok) throw new Error((id.match(/<description>([\s\S]*?)<\/description>/) || [, id.slice(0, 200)])[1].trim());
+      let status = 'QUEUED';
+      while (!job.stop) {
+        st.textContent = `BLAST ${status === 'QUEUED' ? 'is waiting in the queue' : 'is running'} at EMBL-EBI · ${tick()} (job ${id})`;
+        await sleep(5000);
+        if (job.stop) break;
+        const sr = await fetch(EBI_BLAST + '/status/' + encodeURIComponent(id));
+        status = (await sr.text()).trim();
+        if (status === 'FINISHED') break;
+        if (!/^(RUNNING|QUEUED|PENDING)$/.test(status)) throw new Error('EBI reports the job as ' + status.toLowerCase());
+        if (performance.now() - t0 > 30 * 60000) throw new Error('no result after 30 minutes; try again later');
+      }
+      if (job.stop) { st.textContent = 'BLAST stopped.'; return; }
+      st.textContent = 'Reading the BLAST results…';
+      const rr = await fetch(EBI_BLAST + '/result/' + encodeURIComponent(id) + '/json');
+      if (!rr.ok) throw new Error('could not read the results (' + rr.status + ')');
+      const found = blastHits(await rr.json(), db, q.seq.length), add = q.pasted ? { name: q.name, seq: q.seq } : null, info = { name: q.name, pasted: q.pasted };
+      if (S === cur) { hits = found; blastQueryToAdd = add; showHits(found.length, info); }
+      else S.hitsState = { hits: found, add, info: { total: found.length, blast: info }, open: found.length > 0 };
+      st.textContent = found.length ? `BLAST finished in ${tick()}. Hits above the identity and coverage limits are ticked.` : 'BLAST found no hits under this E-value cut-off.';
+      jobFinished(S, `BLAST finished for “${proj.name}”: ${found.length} hits.`);
+    } catch (e) {
+      st.textContent = 'BLAST did not work: ' + e.message + '.';
+      jobFinished(S);
+    } finally { if (S.blast === job) S.blast = null; if (S === cur) jobButtons(); renderSessionTabs(); }
   };
+  $('btnBlastStop').onclick = () => { if (cur.blast) cur.blast.stop = true; };
 
   // ---- taxonomy: the lineage of every sequence, from UniProt (accessions) or NCBI Taxonomy ----
   const RANKS = ['domain', 'phylum', 'class', 'order', 'family', 'genus', 'species'];
@@ -498,6 +619,8 @@
     for (const w of words) if (RE_NCBI_NUC.test(w) && /\d{5}/.test(w)) return { ncbi: w, db: 'nuccore' };
     const org = (s.desc || '').match(/\[([^\]]+)\]\s*$/) || (s.desc || '').match(/OS=(.+?)(?= OX=| GN=| PE=| SV=|$)/);
     if (org) return { organism: org[1].trim() };
+    const gs = String(s.name).replace(/_/g, ' ').match(/^([A-Z][a-z]+ [a-z][a-z.-]+)/);      // tip names such as Escherichia_coli_K12
+    if (gs && !/^(Untitled|Query|Sequence)/.test(gs[1])) return { organism: gs[1] };
     return null;
   }
   function parseUniprotLineage(str) {
@@ -530,7 +653,7 @@
     return out;
   }
   async function getTaxonomy() {
-    const seqs = P.seqs; if (!seqs.length) { toast('Add sequences first.'); return; }
+    const seqs = taxItems(); if (!seqs.length) { toast('Add sequences or open a tree first.'); return; }
     const btns = [$('seqTax'), $('vTax')]; btns.forEach((b) => (b.disabled = true));
     const say = (m) => { toast(m, 60000); };
     const found = new Map();                     // seq id -> { organism, ranks }
@@ -592,12 +715,18 @@
       toast('Taxonomy look-up failed: ' + e.message + '. Check the internet connection.', 6000);
     } finally { btns.forEach((b) => (b.disabled = false)); }
   }
+  // sequences, plus the tip names of imported trees that are not sequences in this session
+  function taxItems() {
+    const out = [...P.seqs], names = new Set(P.seqs.map((x) => x.name)), ids = new Set(P.seqs.map((x) => x.id));
+    for (const r of P.runs) if (r.imported) for (const l of TreeKit.leaves(r.tree)) if (!ids.has(l.name) && !names.has(l.name)) { names.add(l.name); out.push({ id: 'tip:' + l.name, name: l.name, desc: '' }); }
+    return out;
+  }
   // add (or refresh) the taxonomy columns of the groups table, keeping the user's own columns
   function mergeTaxonomy(found) {
     const old = P.meta, keep = old ? old.headers.map((h, i) => i).filter((i) => i > 0 && !TAX_COLS.includes(old.headers[i])) : [];
     const oldTax = old ? TAX_COLS.map((h) => old.headers.indexOf(h)) : TAX_COLS.map(() => -1);
     const oldRows = old ? old.rows.filter((r) => r[0]) : [];
-    const rows = P.seqs.map((s) => {
+    const rows = taxItems().map((s) => {
       const row = old ? matchRow(oldRows, s.name, [s.name, s.desc || '', s.id].join(' ').toLowerCase()) : null;
       const t = found.get(s.id);
       const tax = t ? [t.organism || t.ranks.species || '', ...RANKS.map((r) => t.ranks[r] || '')] : oldTax.map((i) => (row && i > 0 ? row[i] || '' : ''));
@@ -605,7 +734,7 @@
     });
     const headers = ['Sequence', ...keep.map((i) => old.headers[i]), ...TAX_COLS];
     // colour by the most detailed rank that still has 2 to 8 groups (otherwise phylum)
-    const inc = new Set(included().map((s) => s.name));
+    const inc = new Set([...included().map((s) => s.name), ...taxItems().filter((x) => String(x.id).startsWith('tip:')).map((x) => x.name)]);
     let col = headers.indexOf('Phylum');
     for (const r of ['Genus', 'Family', 'Order', 'Class', 'Phylum']) {
       const i = headers.indexOf(r), n = new Set(rows.filter((x) => inc.has(x[0]) && x[i]).map((x) => x[i])).size;
@@ -616,8 +745,61 @@
     markDirty(); fillMetaControls(); renderSeqs(); renderColumnsPanel(); renderTree({ keepScroll: true });
     if (P.alignment && !$('tab-aln').hidden) drawDetail();
   }
-  $('seqTax').onclick = getTaxonomy;
-  $('vTax').onclick = getTaxonomy;
+  $('seqTax').onclick = $('vTax').onclick = quick('getting the taxonomy', getTaxonomy);
+
+  // ---- protein domains: Pfam matches for each exact sequence, found in UniParc by the sequence's CRC64 checksum ----
+  const CRC64_TABLE = (() => {
+    const t = [], POLY = 0xD800000000000000n;
+    for (let i = 0n; i < 256n; i++) { let p = i; for (let j = 0; j < 8; j++) p = (p & 1n) ? (p >> 1n) ^ POLY : p >> 1n; t.push(p); }
+    return t;
+  })();
+  function crc64(str) {                       // the checksum UniProt uses for sequences (CRC-64-ISO)
+    let c = 0n;
+    for (let i = 0; i < str.length; i++) c = CRC64_TABLE[Number((c ^ BigInt(str.charCodeAt(i))) & 0xFFn)] ^ (c >> 8n);
+    return c.toString(16).toUpperCase().padStart(16, '0');
+  }
+  const proteinOf = (s) => { let q = s.seq.replace(/[-.\s]/g, '').toUpperCase(); if (P.seqType === 'coding') q = translate(q).prot; return q.replace(/\*+$/, ''); };
+  async function getDomains() {
+    if (P.seqType === 'dna') { toast('Protein domains need protein or protein-coding sequences (choose the sequence type on the Sequences page).', 6000); return; }
+    const items = P.seqs.map((s) => ({ s, q: proteinOf(s) })).filter((x) => x.q.length >= 20);
+    if (!items.length) { toast('Add protein sequences first.'); return; }
+    const bySum = new Map();
+    for (const x of items) { x.sum = crc64(x.q); if (!bySum.has(x.sum)) bySum.set(x.sum, []); bySum.get(x.sum).push(x); }
+    const sums = [...bySum.keys()], found = {}, btn = $('vDomains');
+    btn.disabled = true;
+    try {
+      for (let i = 0; i < sums.length; i += 80) {
+        toast(`Looking up protein domains (${Math.min(i + 80, sums.length)} of ${sums.length})…`, 60000);
+        const q = sums.slice(i, i + 80).map((c) => 'checksum:' + c).join(' OR ');
+        const r = await fetch('https://rest.uniprot.org/uniparc/search?format=json&size=500&fields=upi,checksum,length,Pfam&query=' + encodeURIComponent(q));
+        if (!r.ok) throw new Error(`UniProt answered ${r.status}`);
+        for (const e of (await r.json()).results || []) {
+          const seq = e.sequence || {}, list = bySum.get(seq.crc64); if (!list) continue;
+          const doms = (e.sequenceFeatures || []).filter((f) => f.database === 'Pfam').flatMap((f) => (f.locations || []).map((l) => ({ id: f.databaseId, name: (f.interproGroup && f.interproGroup.name) || f.databaseId, start: +l.start, end: +l.end }))).sort((a, b) => a.start - b.start);
+          for (const x of list) if (x.q.length === +seq.length) found[x.s.id] = { len: x.q.length, upi: e.uniParcId, doms };
+        }
+      }
+      P.domains = { date: new Date().toISOString(), bySeq: found };
+      const v = V(); v.columns = v.columns || [];
+      if (!v.columns.some((c) => c.key === 'dom')) v.columns.push({ key: 'dom', type: 'domains' });
+      markDirty(); renderColumnsPanel(); renderTree({ keepScroll: true });
+      const n = Object.keys(found).length;
+      toast(`Found ${n} of ${items.length} sequences in UniParc` + (n < items.length ? '; the others are not identical to a public sequence' : '') + (V().layout !== 'rect' ? '. Domains are drawn in the rectangular layout.' : '.'), 7000);
+    } catch (e) { toast('Domain look-up failed: ' + e.message + '. Check the internet connection.', 6000); }
+    finally { btn.disabled = false; }
+  }
+  $('vDomains').onclick = quick('the protein-domain look-up', getDomains);
+  function domainColumn() {
+    if (!P.domains) return null;
+    const by = P.domains.bySeq || {}, count = new Map(), names = new Map();
+    for (const d of Object.values(by)) for (const m of new Map(d.doms.map((x) => [x.id, x])).values()) { count.set(m.id, (count.get(m.id) || 0) + 1); names.set(m.id, m.name); }
+    const order = [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
+    const color = new Map(order.map((id, i) => [id, i < PALETTE.length ? PALETTE[i] : OTHER]));
+    const legend = order.slice(0, PALETTE.length).map((id) => ({ label: names.get(id) && names.get(id) !== id ? `${names.get(id)} (${id})` : id, color: color.get(id) }));
+    if (order.length > PALETTE.length) legend.push({ label: `other domains (${order.length - PALETTE.length})`, color: OTHER });
+    const maxLen = Math.max(1, ...Object.values(by).map((d) => d.len));
+    return { type: 'domains', title: 'Protein domains (Pfam)', width: Math.round(V().font * 22), maxLen, dom: (leaf) => by[leaf.name] || null, color: (id) => color.get(id) || OTHER, legend };
+  }
 
   // ===================== 5. alignment =====================
   const inputSignature = () => hashString(P.seqType + '|' + included().map((s) => s.id + '=' + s.seq).join('|'));
@@ -639,18 +821,20 @@
   }
 
   let alnTimer = null;
-  function alnBusy(on, t0) {
-    $('btnAlign').disabled = on; $('btnAlignStop').disabled = !on;
+  function alnBusy(S, on, t0) {                  // S: the session that is being aligned
     clearInterval(alnTimer);
-    if (on) { const tick = () => { $('alnStatus').innerHTML = pill('', 'Aligning… ' + fmtTime((performance.now() - t0) / 1000)); }; tick(); alnTimer = setInterval(tick, 300); }
-    else $('alnProgress').textContent = '';
+    alnOwner = on ? S : null; jobButtons(); renderSessionTabs();
+    if (on) { const tick = () => ui.html(S, 'alnStatus', pill('', 'Aligning… ' + fmtTime((performance.now() - t0) / 1000))); tick(); alnTimer = setInterval(tick, 300); }
+    else ui.text(S, 'alnProgress', '');
   }
   const STEP_NAMES = { countlen: 'Checking the input', tbfast: 'Pairwise alignments and progressive alignment', disttbfast: 'Guide tree and progressive alignment',
     dndpre: 'Preparing refinement', dvtditr: 'Iterative refinement', f2cl: 'Writing the alignment' };
 
   $('btnAlign').onclick = async () => {
+    if (alnOwner) { toast(`MAFFT is busy aligning “${projOf(alnOwner).name}”.`); return; }
     const inc = included();
     if (inc.length < 2) { toast('Select at least 2 sequences.'); return; }
+    const S = cur, proj = P, sig = inputSignature(), seqType = isDNA() ? 'dna' : 'protein';
     const coding = P.seqType === 'coding';
     const strategy = $('alnMethod').value;
     // sequences go to MAFFT under short ids (s1, s2 …) so names never cause problems
@@ -667,32 +851,33 @@
       }
     } else for (const s of inc) input += '>' + s.id + '\n' + s.seq.replace(/[-.]/g, '') + '\n';
     const t0 = performance.now();
-    alnBusy(true, t0);
     $('alnLog').textContent = '';
+    S.running.aln = 'Aligning…';
+    alnBusy(S, true, t0); updateTabs();
     let stepName = '';
-    running.aln = 'Aligning…'; updateTabs();
     try {
       const r = await engines.mafft.run({ fasta: input, strategy }, {
-        onLog: (t) => appendLog($('alnLog'), t),
-        onStep: (p) => { stepName = STEP_NAMES[p] || p; $('alnProgress').textContent = stepName; running.aln = 'Aligning · ' + stepName.toLowerCase(); updateTabs(); },
-        onProgress: (t) => { $('alnProgress').textContent = stepName + ' · ' + t; },
+        onLog: (t) => ui.log(S, 'alnLog', t),
+        onStep: (p) => { stepName = STEP_NAMES[p] || p; ui.text(S, 'alnProgress', stepName); S.running.aln = 'Aligning · ' + stepName.toLowerCase(); if (S === cur) updateTabs(); },
+        onProgress: (t) => ui.text(S, 'alnProgress', stepName + ' · ' + t),
       });
       const out = new Map(parseFasta(r.alignment).map((x) => [x.header.split(/\s/)[0], x.seq]));
       let rows = inc.map((s) => out.get(s.id));
       if (rows.some((x) => x == null)) throw new Error('MAFFT output is missing sequences.');
       if (coding) rows = inc.map((s, i) => backTranslate(rows[i], cds.get(s.id)));
-      P.alignment = { ids: inc.map((s) => s.id), rows, method: r.strategy + (coding ? ' (codon-aware)' : ''), strategy, codon: coding,
-        seqType: isDNA() ? 'dna' : 'protein', sig: inputSignature(), ms: r.ms, date: new Date().toISOString(), program: 'MAFFT ' + VERSIONS.mafft };
-      markDirty();
-      alnBusy(false); running.aln = null;
-      $('alnStatus').innerHTML = pill('good', `Aligned in ${fmtTime(r.ms / 1000)} (${r.strategy})`);
-      viewer.motif = null; renderAlignment(); refreshAlignmentState();
+      proj.alignment = { ids: inc.map((s) => s.id), rows, method: r.strategy + (coding ? ' (codon-aware)' : ''), strategy, codon: coding,
+        seqType, sig, ms: r.ms, date: new Date().toISOString(), program: 'MAFFT ' + VERSIONS.mafft };
+      S.running.aln = null; alnBusy(S, false);
+      ui.html(S, 'alnStatus', pill('good', `Aligned in ${fmtTime(r.ms / 1000)} (${r.strategy})`));
+      if (S === cur) { markDirty(); viewer.motif = null; renderAlignment(); refreshAlignmentState(); }
+      else { sessionChanged(S); jobFinished(S, `The alignment of “${proj.name}” is ready.`); }
     } catch (e) {
-      alnBusy(false); running.aln = null; updateTabs();
-      $('alnStatus').innerHTML = e.message === 'stopped' ? pill('warn', 'Stopped') : pill('bad', e.message);
+      S.running.aln = null; alnBusy(S, false); if (S === cur) updateTabs();
+      ui.html(S, 'alnStatus', e.message === 'stopped' ? pill('warn', 'Stopped') : pill('bad', e.message));
+      jobFinished(S);
     }
   };
-  $('btnAlignStop').onclick = () => engines.mafft.stop();
+  $('btnAlignStop').onclick = () => { if (alnOwner === cur) engines.mafft.stop(); };
   $('btnUseAsIs').onclick = () => {
     const inc = included();
     P.alignment = { ids: inc.map((s) => s.id), rows: inc.map((s) => s.seq.replace(/\./g, '-')), method: 'Provided by you (not realigned)', strategy: 'none', codon: false,
@@ -767,7 +952,7 @@
   };
   function renderAlignment() {
     const a = P.alignment;
-    $('alnCard').hidden = !a;
+    $('alnCard').hidden = !a; $('alnOpts').hidden = !a;
     $('alnEmpty').hidden = !!a;
     if (!a) {
       const nInc = included().length;
@@ -1020,11 +1205,16 @@
 
   // ===================== 6. tree building =====================
   let method = 'fasttree';
-  for (const el of document.querySelectorAll('.method')) el.onclick = () => {
-    method = el.dataset.m;
-    document.querySelectorAll('.method').forEach((x) => x.classList.toggle('sel', x === el));
-    $('optsNJ').hidden = method !== 'nj'; $('optsFT').hidden = method !== 'fasttree'; $('optsIQ').hidden = method !== 'iqtree';
-  };
+  for (const el of document.querySelectorAll('.method')) {
+    el.onclick = () => {
+      method = el.dataset.m;
+      document.querySelectorAll('.method').forEach((x) => { x.classList.toggle('sel', x === el); x.setAttribute('aria-checked', String(x === el)); });
+      $('optsNJ').hidden = method !== 'nj'; $('optsFT').hidden = method !== 'fasttree'; $('optsIQ').hidden = method !== 'iqtree';
+      $('methodNote').textContent = el.querySelector('span').textContent;
+    };
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
+  }
+  $('methodNote').textContent = document.querySelector('.method.sel span').textContent;
   function fillTreeOptions() {
     const dna = isDNA();
     const set = (id, opts) => { const el = $(id), old = el.value; el.innerHTML = opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); if (opts.some(([v]) => v === old)) el.value = old; };
@@ -1033,13 +1223,14 @@
     set('iqModel', dna ? [['MFP', 'ModelFinder: choose the best model'], ['GTR+F+G4', 'GTR+F+G4 (fixed)'], ['HKY+F+G4', 'HKY+F+G4 (fixed)']]
       : [['MFP -mset LG,WAG,JTT,Q.pfam', 'ModelFinder: common protein models (LG, WAG, JTT, Q.pfam)'], ['MFP', 'ModelFinder: all protein models (slow)'],
         ['LG+G4', 'LG+G4 (fixed)'], ['WAG+G4', 'WAG+G4 (fixed)'], ['JTT+G4', 'JTT+G4 (fixed)']]);
+    coresInfo();
   }
   let buildTimer = null;
-  function buildBusy(on, t0) {
-    $('btnBuild').disabled = on; $('btnBuildStop').disabled = !on;
+  function buildBusy(S, on, t0) {                // S: the session the tree is built for
     clearInterval(buildTimer);
-    if (on) { const tick = () => { $('buildStatus').innerHTML = pill('', 'Running… ' + fmtTime((performance.now() - t0) / 1000)); }; tick(); buildTimer = setInterval(tick, 300); }
-    else { $('buildProgress').textContent = ''; running.tree = null; updateTabs(); renderRuns(); }
+    buildOwner = on ? S : null; jobButtons(); renderSessionTabs();
+    if (on) { const tick = () => ui.html(S, 'buildStatus', pill('', 'Running… ' + fmtTime((performance.now() - t0) / 1000))); tick(); buildTimer = setInterval(tick, 300); }
+    else { ui.text(S, 'buildProgress', ''); S.running.tree = null; if (S === cur) { updateTabs(); renderRuns(); } }
   }
 
   // ---- live progress of the tree programs (read from their output) ----
@@ -1050,13 +1241,13 @@
   };
   const hms = (t) => { const m = t.match(/(\d+)h:(\d+)m:(\d+)s/); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : null; };
   const fmtLeft = (sec) => (sec < 45 ? 'less than a minute' : sec < 90 ? 'about 1 min' : `about ${Math.round(sec / 60)} min`);
-  function startLive(meth, mfp, label) {
-    live = { method: meth, label, t0: performance.now(), pts: [], best: [], iter: 0, lnl: null, left: null, leftAt: 0, bestAt: null, pct: null,
+  function startLive(S, meth, mfp, label) {
+    live = { S, method: meth, label, t0: performance.now(), pts: [], best: [], iter: 0, lnl: null, left: null, leftAt: 0, bestAt: null, pct: null,
       stages: meth === 'nj' ? null : LIVE_STAGES[meth](mfp).map(([id, name]) => ({ id, name, state: 'wait', detail: '' })) };
     if (live.stages) live.stages[0].state = 'run';
     $('livePanel').hidden = !live.stages;
     if (live.stages) { $('liveTitle').textContent = `${label} progress`; $('liveChartTitle').textContent = 'Log-likelihood (higher is better)'; }
-    running.tree = { text: label + ' starting…', pct: null };
+    S.running.tree = { text: label + ' starting…', pct: null };
     drawLive();
   }
   function setStage(id, detail) {
@@ -1105,7 +1296,8 @@
   }
   function drawLive() {
     if (!live) return;
-    if (live.stages) {
+    const shown = live.S === cur, R = live.S.running;   // a build carries on while another session is shown
+    if (live.stages && shown) {
       $('liveStages').innerHTML = live.stages.map((x) => `<div class="stage ${x.state}"><span class="sic">${x.state === 'done' ? icon('check') : x.state === 'run' ? '<span class="spin"></span>' : icon('circle')}</span><div>${esc(x.name)}${x.detail ? `<div class="sd">${esc(x.detail)}</div>` : ''}</div></div>`).join('');
       $('liveLnl').textContent = live.lnl != null ? live.lnl.toFixed(1) : '';
       const svg = $('liveChart'), W = Math.max(200, svg.clientWidth || 300), H = 100;
@@ -1126,7 +1318,7 @@
         ? (live.iter ? `Iteration ${live.iter}` : '') + (left != null ? ` · ${fmtLeft(left)} left` : '') + (live.pts.length ? ' · dots: each iteration, line: best tree so far' : '')
         : (live.iter ? `ML round ${live.iter}` : '');
     }
-    if (!running.tree) return;
+    if (!R.tree) return;
     const st = live.stages ? live.stages.find((x) => x.state === 'run') : null;
     let pct = live.pct;
     if (live.method === 'iqtree' && live.stages) {
@@ -1136,21 +1328,22 @@
       pct = i < 0 ? 100 : i * w + frac * w;
     }
     const leftTxt = live.left != null && st && st.id === 'search' ? ' · ' + fmtLeft(Math.max(0, live.left - (performance.now() - live.leftAt) / 1000)) + ' left' : '';
-    running.tree = { text: `${live.label}${st ? ' · ' + st.name.toLowerCase() : ''}${leftTxt}`, pct: pct != null ? Math.round(pct) : null };
-    updateTabs(); updateRunningCard();
+    R.tree = { text: `${live.label}${st ? ' · ' + st.name.toLowerCase() : ''}${leftTxt}`, pct: pct != null ? Math.round(pct) : null };
+    if (shown) { updateTabs(); updateRunningCard(); }
   }
   function stopLive(ok) {
     if (!live) return;
     if (live.stages && ok) live.stages.forEach((x) => (x.state = 'done'));
     drawLive();
-    if (live.stages) $('liveInfo').textContent = ok ? `Finished in ${fmtTime((performance.now() - live.t0) / 1000)}` + (live.lnl != null ? ` · log-likelihood ${live.lnl.toFixed(2)}` : '') : 'Stopped';
+    if (live.stages && live.S === cur) $('liveInfo').textContent = ok ? `Finished in ${fmtTime((performance.now() - live.t0) / 1000)}` + (live.lnl != null ? ` · log-likelihood ${live.lnl.toFixed(2)}` : '') : 'Stopped';
     live = null;
   }
   setInterval(() => { if (live && live.left != null) drawLive(); }, 5000);
   let runningEngine = null;
-  $('btnBuildStop').onclick = () => { if (runningEngine) runningEngine.stop(); };
+  $('btnBuildStop').onclick = () => { if (runningEngine && buildOwner === cur) runningEngine.stop(); };
   $('btnBuild').onclick = async () => {
-    const a = P.alignment;
+    if (buildOwner) { toast(`A tree is being built in “${projOf(buildOwner).name}”.`); return; }
+    const a = P.alignment, S = cur, proj = P, meth = method;
     if (!a) { toast('Align the sequences first.'); return; }
     const rows = treeInputRows();
     if (rows.length < 3) { toast('At least 3 sequences are needed.'); return; }
@@ -1158,66 +1351,192 @@
     const fasta = a.ids.map((id, i) => '>' + id + '\n' + rows[i] + '\n').join('');
     const dna = a.seqType === 'dna';
     const t0 = performance.now();
-    const label = { nj: 'Neighbor-Joining', fasttree: 'FastTree', iqtree: 'IQ-TREE' }[method];
-    startLive(method, method === 'iqtree' && $('iqModel').value.startsWith('MFP'), label);
-    $('buildProgress').hidden = method !== 'nj';
-    buildBusy(true, t0); $('buildLog').textContent = '';
-    updateTabs(); renderRuns();
-    const handlers = { onLog: (t) => { appendLog($('buildLog'), t); liveLines(t); },
-      onProgress: (t) => { $('buildProgress').textContent = t; liveProgress(t); if (method === 'nj') { const m = t.match(/(\d+)\s*\/\s*(\d+)/); if (m && running.tree) { running.tree.pct = Math.round(100 * m[1] / m[2]); updateTabs(); updateRunningCard(); } } } };
-    const run = { id: 'r' + P.nextRun++, method, created: new Date().toISOString(),
+    const label = { nj: 'Neighbor-Joining', fasttree: 'FastTree', iqtree: 'IQ-TREE' }[meth];
+    startLive(S, meth, meth === 'iqtree' && $('iqModel').value.startsWith('MFP'), label);
+    $('buildProgress').hidden = meth !== 'nj';
+    $('buildLog').textContent = ''; buildBusy(S, true, t0);
+    updateTabs(); renderRuns(); renderTree();
+    let logText = '';
+    const handlers = { onLog: (t) => { ui.log(S, 'buildLog', t); logText += t + '\n'; liveLines(t); },
+      onProgress: (t) => { ui.text(S, 'buildProgress', t); liveProgress(t); if (meth === 'nj') { const m = t.match(/(\d+)\s*\/\s*(\d+)/); if (m && S.running.tree) { S.running.tree.pct = Math.round(100 * m[1] / m[2]); if (S === cur) { updateTabs(); updateRunningCard(); } } } } };
+    const run = { id: 'r' + proj.nextRun++, method: meth, created: new Date().toISOString(),
       input: { n: rows.length, sites: rows[0].length, trimmed: P.trim.on ? P.trim.pct : null, alnMethod: a.method, alnProgram: a.program, seqType: a.seqType, codon: !!a.codon },
       names: Object.fromEntries(a.ids.map((id) => [id, nameOf(id)])) };
     try {
-      if (method === 'nj') {
-        const model = $('njModel').value, boots = +$('njBoot').value;
+      if (meth === 'nj') {
+        const model = $('njModel').value, boots = +$('njBoot').value, mname = $('njModel').selectedOptions[0].textContent;
         runningEngine = engines.nj;
         const r = await engines.nj.run({ ids: a.ids, seqs: rows, seqType: a.seqType, model, boots, seed: 12345 }, handlers);
-        const mname = $('njModel').selectedOptions[0].textContent;
         Object.assign(run, { newick: r.newick, ms: r.ms, model: mname + ' distances', support: boots ? `bootstrap (${boots})` : 'none', lnl: null,
           label: 'Neighbor-Joining', settings: { distance: model, bootstrap: boots, seed: 12345 },
           command: `Neighbor-Joining (${APP.name}), ${mname} distances with pairwise deletion${boots ? `, ${boots} bootstrap replicates (seed 12345)` : ''}` });
         if (r.info.saturated) toast(`${r.info.saturated} sequence pair(s) were too different to estimate a distance (set to ${10}).`, 5000);
-      } else if (method === 'fasttree') {
+      } else if (meth === 'fasttree') {
         const m = $('ftModel').value, gamma = $('ftGamma').checked;
         const args = dna ? ['-nt', ...(m === 'gtr' ? ['-gtr'] : [])] : (m === 'jtt' ? [] : ['-' + m]);
         if (gamma) args.push('-gamma');
         runningEngine = engines.fasttree;
         const r = await engines.fasttree.run({ alignment: fasta, args }, handlers);
-        const log = $('buildLog').textContent, ll = [...log.matchAll(/LogLk = (-?[\d.]+)/g)].pop();
+        const ll = [...logText.matchAll(/LogLk = (-?[\d.]+)/g)].pop();
         const mlabel = (dna ? (m === 'gtr' ? 'GTR' : 'JC') : m.toUpperCase()) + (gamma ? '+G20' : '+CAT');
         Object.assign(run, { newick: r.newick, ms: r.ms, model: mlabel, support: 'SH-like local support', lnl: ll ? +ll[1] : null,
           label: 'FastTree', settings: { args }, command: `FastTree ${VERSIONS.fasttree}: FastTree ${args.join(' ')} alignment.fasta` });
       } else {
         const model = $('iqModel').value, boot = $('iqBoot').value, seed = parseInt($('iqSeed').value, 10) || 1;
-        const args = ['-m', ...model.split(' ')];
+        const cores = Math.max(1, +$('iqCores').value || 1), multi = cores > 1;
+        let useModel = model, notes = [], sel = null;
+        if (multi && model.startsWith('MFP')) {                // one model for all searches
+          setStage('model', 'ModelFinder'); drawLive();
+          sel = await modelFinderOnce(fasta, model, seed, handlers);
+          useModel = sel.best; notes.push(sel.note);
+        }
+        const args = ['-m', ...useModel.split(' ')];
         if (boot !== 'none') args.push('-B', '1000');
         if (boot === 'ufboot_alrt') args.push('-alrt', '1000');
         args.push('-seed', String(seed), '-redo');
-        runningEngine = engines.iqtree;
-        const r = await engines.iqtree.run({ alignment: fasta, args }, handlers);
+        let r; const ts = performance.now();
+        if (multi) { r = await parallelSearches(fasta, args, cores, seed, handlers); notes.push(r.note); }
+        else { runningEngine = engines.iqtree; r = await engines.iqtree.run({ alignment: fasta, args }, handlers); }
+        if (multi) notes.push(`The ${cores} searches with ${useModel}${boot !== 'none' ? ' and branch support' : ''} ran side by side and took ${fmtTime((performance.now() - ts) / 1000)}.`);
         const rep = r.files.iqtree || '';
-        const best = (rep.match(/Best-fit model according to BIC: (\S+)/) || [])[1];
+        const best = sel ? sel.best : (rep.match(/Best-fit model according to BIC: (\S+)/) || [])[1];
         const lnl = (rep.match(/Log-likelihood of the tree: (-?[\d.]+)/) || [])[1];
-        Object.assign(run, { newick: r.files.treefile, ms: r.ms, model: best || model, support: boot === 'none' ? 'none' : boot === 'ufboot' ? 'UFBoot (1000)' : 'SH-aLRT / UFBoot (1000 each)',
-          lnl: lnl ? +lnl : null, label: 'IQ-TREE', settings: { args, seed }, report: rep, log: r.files.log || '',
-          command: `IQ-TREE ${VERSIONS.iqtree}: iqtree3 -s alignment.fasta ${args.join(' ')}` });
+        const usedCores = multi ? cores : 1;
+        Object.assign(run, { newick: r.files.treefile, ms: usedCores > 1 ? performance.now() - t0 : r.ms, model: best || model, support: boot === 'none' ? 'none' : boot === 'ufboot' ? 'UFBoot (1000)' : 'SH-aLRT / UFBoot (1000 each)',
+          lnl: lnl ? +lnl : null, label: 'IQ-TREE', settings: { args: r.args || args, seed: r.seedUsed || seed, cores: usedCores, multi }, report: (notes.length ? `${APP.name} notes\n${'='.repeat(APP.name.length + 6)}\n${notes.join('\n')}\n\n` : '') + rep, log: r.files.log || '',
+          command: `IQ-TREE ${VERSIONS.iqtree}: iqtree3 -s alignment.fasta ${(r.args || args).join(' ')}` + (multi ? ` (the best of ${cores} independent searches run side by side${sel ? `; model chosen first with ${sel.command}` : ''})` : '') });
       }
       run.tree = TreeKit.ladderize(TreeKit.midpointRoot(TreeKit.parseNewick(run.newick)));
-      P.runs.push(run); P.currentRun = run.id; markDirty();
-      stopLive(true); animateNext = true;
-      buildBusy(false);
-      $('buildStatus').innerHTML = pill('good', `${run.label} finished in ${fmtTime(run.ms / 1000)}`);
-      renderRuns(); renderTree(); updateTabs();
-      $('viewCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      proj.runs.push(run); proj.currentRun = run.id;
+      stopLive(true);
+      buildBusy(S, false);
+      ui.html(S, 'buildStatus', pill('good', `${run.label} finished in ${fmtTime(run.ms / 1000)}`));
+      if (S === cur) {
+        markDirty(); animateNext = true; $('livePanel').hidden = true;
+        renderRuns(); renderTree(); updateTabs();
+        $('viewCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else { sessionChanged(S); jobFinished(S, `The ${run.label} tree of “${proj.name}” is ready.`); }
     } catch (e) {
-      stopLive(false); buildBusy(false);
-      $('buildStatus').innerHTML = e.message === 'stopped' ? pill('warn', 'Stopped') : pill('bad', e.message);
-      if (e.message !== 'stopped') document.querySelector('#buildLog').parentElement.open = true;
-    } finally { runningEngine = null; }
+      stopLive(false); buildBusy(S, false);
+      ui.html(S, 'buildStatus', e.message === 'stopped' ? pill('warn', 'Stopped') : pill('bad', e.message));
+      if (e.message !== 'stopped' && S === cur) document.querySelector('#buildLog').parentElement.open = true;
+      jobFinished(S);
+    } finally { runningEngine = null; releaseIqPool(); }
   };
 
+  // ---- several processor cores: extra IQ-TREE workers (each IQ-TREE in the browser uses one core) ----
+  const iqPool = [engines.iqtree];
+  function iqWorkers(k) {
+    while (iqPool.length < k) { const e = makeEngine('IQ-TREE', ['src-shared', 'src-iq-glue', 'src-iq-runner'], 'wasm-iq', null); e.start(); iqPool.push(e); }
+    return iqPool.slice(0, k);
+  }
+  function releaseIqPool() { for (const e of iqPool.splice(1)) { try { e.worker.terminate(); } catch (er) { /* gone */ } } }
+  const stopAll = (pool) => ({ stop: () => pool.forEach((e) => { if (e.busy) e.stop(); }) });
+  function bestBIC(rep) {                        // the best model in an IQ-TREE report and its BIC
+    const i = rep.indexOf('List of models sorted by BIC'); if (i < 0) return null;
+    for (const line of rep.slice(i).split('\n').slice(1)) {
+      const t = line.trim().split(/\s+/); if (!t[0] || t[0] === 'Model') continue;
+      const nums = t.slice(1).filter((x) => /^-?\d[\d.]*(e[-+]?\d+)?$/i.test(x)).map(Number);
+      if (nums.length >= 6) return { model: t[0], logl: nums[0], bic: nums[5] };
+    }
+    return null;
+  }
+  // Before several searches run side by side, ModelFinder runs once (exactly as in a normal IQ-TREE run, one core),
+  // so that every search uses the same model; the worker is stopped as soon as ModelFinder has saved its results.
+  async function modelFinderOnce(fasta, model, seed, handlers) {
+    const args = ['-m', 'MF', ...model.split(' ').slice(1), '-seed', String(seed), '-redo'];   // 'MFP -mset X' -> '-m MF -mset X'
+    runningEngine = engines.iqtree;
+    const t0 = performance.now(); let sample = 0, best = null;
+    const got = await new Promise((resolve, reject) => {
+      let early = false;
+      engines.iqtree.run({ alignment: fasta, needTree: false, earlyModel: true, args }, {
+        onLog: (t) => { const ss = t.match(/sample size: (\d+)/); if (ss) sample = +ss[1]; const b = t.match(/Best-fit model: (\S+) chosen according to BIC/); if (b) best = b[1]; handlers.onLog(t); },
+        onProgress: handlers.onProgress,
+        onEarly: (msg) => { early = true; resolve({ bytes: msg.files.model }); setTimeout(() => engines.iqtree.stop(), 0); },   // the rest of that run is not needed
+      }).then((r) => resolve({ report: r.files.iqtree || '' })).catch((err) => { if (!early) reject(err); });
+    });
+    const n = sample || (fasta.split('\n')[1] || '').length, all = [];
+    if (got.bytes) {
+      const txt = await new Response(new Blob([got.bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      for (const l of txt.split('\n')) {
+        const q = l.match(/^([A-Za-z0-9.+_{}-]+): (-?\d[\d.eE+-]*) (\d+) /);
+        if (q) all.push({ model: q[1], logl: +q[2], df: +q[3], bic: -2 * +q[2] + +q[3] * Math.log(n) });
+      }
+      all.sort((a, b) => a.bic - b.bic);
+    } else if (got.report) { const b = bestBIC(got.report); if (b) all.push(b); }
+    best = best || (all[0] && all[0].model);
+    if (!best) throw new Error('ModelFinder gave no result');
+    const secs = (performance.now() - t0) / 1000;
+    const table = all.slice(0, 10).map((r) => `  ${r.model.padEnd(18)} ${r.logl.toFixed(3).padStart(14)} ${String(r.df).padStart(4)} ${r.bic.toFixed(3).padStart(14)}`).join('\n');
+    return { best, secs, command: 'iqtree3 -s alignment.fasta ' + args.join(' '),
+      note: `Model selection: ModelFinder (${model}) ran once, before the searches, and took ${fmtTime(secs)}; best-fit model according to BIC: ${best}.` +
+        (all.length > 1 ? `\nBest 10 of the ${all.length} models fitted (BIC with sample size ${n}):\n  ${'Model'.padEnd(18)} ${'LogL'.padStart(14)} ${'df'.padStart(4)} ${'BIC'.padStart(14)}\n${table}` : '') };
+  }
+  async function parallelSearches(fasta, args, k, seed, handlers) {
+    const pool = iqWorkers(k); runningEngine = stopAll(pool);
+    const seeds = pool.map((_, i) => seed + i * 1009);
+    const argsFor = (i) => args.map((x, j) => (args[j - 1] === '-seed' ? String(seeds[i]) : x));
+    const res = await Promise.all(pool.map((e, i) => e.run({ alignment: fasta, args: argsFor(i) }, i === 0 ? handlers : {})));
+    const lnl = res.map((r) => { const m = (r.files.iqtree || '').match(/Log-likelihood of the tree: (-?[\d.]+)/); return m ? +m[1] : -Infinity; });
+    let bi = 0; lnl.forEach((x, i) => { if (x > lnl[bi]) bi = i; });
+    return Object.assign(res[bi], { seedUsed: seeds[bi], args: argsFor(bi),
+      note: `Independent tree searches: ${k}, one per core (seeds ${seeds.join(', ')}); log-likelihoods ${lnl.map((x) => x.toFixed(3)).join(', ')}. Kept the search with seed ${seeds[bi]}.` });
+  }
+  function fillCores() {
+    const hc = Math.max(1, navigator.hardwareConcurrency || 1), max = Math.max(1, Math.min(8, hc)), cur = +$('iqCores').value || 1;
+    $('iqCores').innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}${i ? '' : ' (normal)'}</option>`).join('');
+    $('iqCores').value = String(Math.min(cur, max));
+    $('iqCores').disabled = max < 2;
+    coresInfo();
+  }
+  function coresInfo() {                         // what the extra cores will do with the current settings
+    const hc = Math.max(1, navigator.hardwareConcurrency || 1), k = +$('iqCores').value || 1;
+    $('iqCoresInfo').textContent = k < 2 ? `A normal IQ-TREE run on one processor core (this computer has ${hc}).`
+      : `${k} complete searches with different random seeds run at the same time, one per core, and the tree with the best log-likelihood is kept. ` +
+        (k <= hc - 1 ? 'This takes about as long as one search.' : `This computer has ${hc} cores, so expect it to take longer than one search.`);
+  }
+  $('iqCores').addEventListener('change', coresInfo);
+  fillCores();
+
   function currentRun() { return P.runs.find((r) => r.id === P.currentRun) || null; }
+
+  // ---- trees made elsewhere: Newick (one or more trees) or Nexus (with a translate table) ----
+  function parseTreeText(text) {
+    const out = [];
+    if (/^\s*#nexus/i.test(text)) {
+      const block = (text.match(/begin\s+trees\s*;([\s\S]*?)\bend(?:block)?\s*;/i) || [])[1] || '';
+      const tr = {}, tm = block.match(/translate\s+([\s\S]*?);/i);
+      if (tm) for (const m of tm[1].matchAll(/(\S+)\s+('(?:[^']|'')*'|[^,]+)\s*(?:,|$)/g)) tr[m[1]] = m[2].trim().replace(/^'(.*)'$/s, '$1').replace(/''/g, "'");
+      for (const m of block.matchAll(/\btree\s+([^=]+?)\s*=\s*((?:\[[^\]]*\]\s*)*)([^;]+;)/gi)) {
+        const t = TreeKit.parseNewick(m[3]);
+        if (Object.keys(tr).length) for (const l of TreeKit.leaves(t)) if (tr[l.name] != null) l.name = tr[l.name];
+        out.push({ name: m[1].trim().replace(/^'(.*)'$/, '$1'), tree: t });
+      }
+    } else {
+      for (const part of text.replace(/\[[^\]]*\]/g, '').split(';').map((x) => x.trim()).filter((x) => x.startsWith('('))) out.push({ name: '', tree: TreeKit.parseNewick(part + ';') });
+    }
+    return out;
+  }
+  const importTreeFile = quick('opening the tree file', importTreeFileNow);
+  async function importTreeFileNow(f) {
+    try {
+      const trees = parseTreeText(await f.text()).filter((x) => TreeKit.leaves(x.tree).length >= 2);
+      if (!trees.length) throw new Error('no tree found (a Newick or Nexus file is expected)');
+      const take = trees.slice(0, 20);
+      for (const [i, x] of take.entries()) {
+        const leaves = TreeKit.leaves(x.tree), sup = TreeKit.allNodes(x.tree).some((n) => n.children.length && TreeKit.supportValue(n, 1) != null);
+        const run = { id: 'r' + P.nextRun++, method: 'imported', imported: true, file: f.name, created: new Date().toISOString(),
+          label: 'Imported' + (x.name ? ': ' + x.name : take.length > 1 ? ' tree ' + (i + 1) : ''), tree: x.tree, newick: TreeKit.toNewick(x.tree), ms: 0, lnl: null,
+          model: '', support: sup ? 'from the file' : 'none', command: 'imported from ' + f.name, input: { n: leaves.length, sites: 0, seqType: P.seqType, alnMethod: 'imported' } };
+        P.runs.push(run); P.currentRun = run.id;
+      }
+      markDirty(); showTab('tree');
+      toast(`Opened ${take.length} tree${take.length > 1 ? 's' : ''} from ${f.name}` + (trees.length > 20 ? ' (the first 20)' : '') + '.', 4000);
+    } catch (e) { toast('Could not read the tree: ' + e.message, 6000); }
+  }
+  $('treeFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importTreeFile(f); };
+  $('treeOpenFile').onclick = () => $('treeFile').click();
+  $('treeOpenFile2').onclick = () => $('treeFile').click();
   const thumbCache = new Map();
   function thumbOf(run) {
     const key = run.id + ':' + hashString(JSON.stringify(run.tree));
@@ -1234,12 +1553,12 @@
     const cards = P.runs.map((r, i) => `<div class="tcard${r.id === P.currentRun ? ' cur' : ''}" data-id="${r.id}" title="Show this tree">
       <div class="thumb">${thumbOf(r)}</div>
       <div class="tt">${i + 1} · ${esc(r.label)}${r.id === P.currentRun ? '<span class="vbadge">showing</span>' : ''}</div>
-      <div class="tm">${esc(r.model || '')} · ${esc(r.support || '')}</div>
-      <div class="tm">${r.lnl != null ? 'log-likelihood ' + r.lnl.toFixed(2) + ' · ' : ''}${fmtTime(r.ms / 1000)} · ${r.input.n} × ${r.input.sites}</div>
+      <div class="tm">${r.imported ? 'from ' + esc(r.file || 'a file') : esc(r.model || '') + ' · ' + esc(r.support || '')}</div>
+      <div class="tm">${r.imported ? `${r.input.n} tips · support ${esc(r.support || 'none')}` : `${r.lnl != null ? 'log-likelihood ' + r.lnl.toFixed(2) + ' · ' : ''}${fmtTime(r.ms / 1000)} · ${r.input.n} × ${r.input.sites}`}</div>
       <div class="tm">${new Date(r.created).toLocaleString()}</div>
       <div class="ta"><button class="small" data-act="view">View</button><button class="small" data-act="nwk">Newick</button>${r.report ? '<button class="small" data-act="rep">Report</button>' : ''}<button class="small" data-act="del" title="Delete this tree">✕</button></div>
     </div>`);
-    if (busy) cards.push(`<div class="tcard running" id="runCard"><div id="runRing">${ringSVG(running.tree.pct)}</div><div class="tt">${esc(method === 'nj' ? 'Neighbor-Joining' : method === 'fasttree' ? 'FastTree' : 'IQ-TREE')}</div><div class="tm" id="runCardInfo">${esc(running.tree.text)}</div></div>`);
+    if (busy) cards.push(`<div class="tcard running" id="runCard"><div id="runRing">${ringSVG(running.tree.pct)}</div><div class="tt">${esc(live && live.S === cur ? live.label : 'Building a tree')}</div><div class="tm" id="runCardInfo">${esc(running.tree.text)}</div></div>`);
     $('runsBody').innerHTML = cards.join('');
   }
   function updateRunningCard() {
@@ -1284,6 +1603,7 @@
       highlight: q ? (n) => displayName(n, run).toLowerCase().includes(q) : null,
       columns: dataColumns(run),
       curved: !!v.curved, cladeFill: v.cladeFill || 'band', names: v.names !== false, rootName: run.rootName || '',
+      ...asrOptions(run),
     };
   }
   function syncViewControls() {
@@ -1298,12 +1618,20 @@
     $('vSupMin').disabled = $('vSupMid').disabled = v.support === 'off';
     $('apOn').checked = !!v.aln.on; $('apWidth').value = v.aln.width;
   }
+  let panelSig = '';
+  function refreshTreePanels() {                 // the option panels that list things from the project
+    renderColumnsPanel(); fillAlnWindowOptions(); fillAsrPop();
+  }
   function renderTree(opts = {}) {
     const run = currentRun();
-    $('viewCard').hidden = !run;
-    $('treeEmpty').hidden = !!run || !P.alignment;
+    $('viewCard').hidden = !run; $('viewOpts').hidden = !run;
+    $('treeEmpty').hidden = !!run || !P.alignment || !$('livePanel').hidden;
     if (!run || $('tab-tree').hidden) return;
     syncViewControls();
+    const sig = [run.id, (P.motifs || []).length, P.meta ? (P.meta.cols || []).join(',') : '', P.domains ? P.domains.date : '', run.asr ? run.asr.date : '', P.alignment ? P.alignment.date : ''].join('|');
+    if (sig !== panelSig) { panelSig = sig; refreshTreePanels(); }
+    const idx = P.runs.indexOf(run);
+    $('viewTitle').innerHTML = `${idx + 1} · ${esc(run.label)}<small>${run.imported ? 'from ' + esc(run.file || 'a file') : esc([run.model, run.support].filter(Boolean).join(' · '))}</small>`;
     const box = $('treeBox'), v = V();
     const before = opts.animate === 'slide' ? labelPositions() : null;
     const keep = opts.keepScroll ? { l: box.scrollLeft, t: box.scrollTop } : null;
@@ -1324,6 +1652,8 @@
   }
   function runDetails(run) {
     const i = run.input, a = P.alignment;
+    if (run.imported) return [`${APP.name} ${APP.version} · ${new Date(run.created).toLocaleString()}`, `Tree imported from ${run.file || 'a file'} (${i.n} tips; branch support: ${run.support || 'none'}).`,
+      `Displayed: ${({ rect: 'rectangular', circular: 'circular', half: 'half-circle', unrooted: 'unrooted' })[V().layout]} layout, rooted as in the file unless you re-rooted it.`].join('\n');
     const lines = [
       `${APP.name} ${APP.version} · ${new Date(run.created).toLocaleString()}`,
       `Sequences: ${i.n} ${i.seqType === 'dna' ? (i.codon ? 'protein-coding DNA' : 'DNA') : 'protein'} sequences`,
@@ -1332,7 +1662,7 @@
       `Tree: ${run.command}`,
       `Model: ${run.model}${run.lnl != null ? ` · log-likelihood ${run.lnl}` : ''}`,
       `Branch support: ${run.support}`,
-      `Run time: ${fmtTime(run.ms / 1000)} (single-threaded, in the browser)`,
+      `Run time: ${fmtTime(run.ms / 1000)} (in the browser${run.settings && run.settings.cores > 1 ? `, ${run.settings.cores} searches side by side on ${run.settings.cores} processor cores` : ', one processor core'})`,
       `Displayed: ${({ rect: 'rectangular', circular: 'circular', half: 'half-circle', unrooted: 'unrooted' })[V().layout]} layout${V().layout === 'unrooted' ? '' : ', rooted at the midpoint unless you re-rooted it'}${V().contract ? `; branches with support below ${V().contract} shown as unresolved` : ''}.`,
     ];
     if (a && run.input.alnMethod !== a.method) lines.push('Note: the current alignment differs from the one used for this tree.');
@@ -1407,6 +1737,7 @@
       out.push({ key: 'meta:' + h, title: h, numeric, col });
     });
     out.push({ key: 'len', title: isDNA() ? 'Length (bp)' : 'Length (aa)', numeric: true });
+    if (P.domains) out.push({ key: 'dom', title: 'Protein domains (Pfam)', numeric: false, domains: true });
     if (isDNA()) out.push({ key: 'gc', title: 'GC (%)', numeric: true });
     if (P.alignment) out.push({ key: 'gaps', title: 'Gaps in alignment (%)', numeric: true });
     return out;
@@ -1423,6 +1754,7 @@
         const type = c.type === 'heat' ? 'heat' : 'bar';
         if (c.key === 'len') cols.push({ type, title: src.title, value: (l) => { const q = seqOfLeaf(l); return q ? q.seq.replace(/[-.]/g, '').length : null; } });
         else if (c.key === 'gc') cols.push({ type, title: src.title, value: (l) => { const q = seqOfLeaf(l); if (!q) return null; const d = q.seq.toUpperCase().replace(/[^ACGTU]/g, ''); return d.length ? 100 * (d.match(/[GC]/g) || []).length / d.length : null; } });
+        else if (c.key === 'dom') { const d = domainColumn(); if (d) cols.push(d); }
         else if (c.key === 'gaps') cols.push({ type, title: src.title, value: (l) => { const r = rowOf.get(l.name); return r ? 100 * (r.match(/[-.]/g) || []).length / r.length : null; } });
       }
     }
@@ -1454,7 +1786,7 @@
     const v = V(), srcs = columnSources();
     const on = new Map((v.columns || []).map((c) => [c.key, c.type]));
     const row = (x) => `<div class="crow"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-key="${esc(x.key)}" ${on.has(x.key) ? 'checked' : ''}> ${esc(x.title)}</label>` +
-      (x.numeric ? `<select data-type="${esc(x.key)}"><option value="bar">Bars</option><option value="heat"${on.get(x.key) === 'heat' ? ' selected' : ''}>Heatmap</option>${x.key.startsWith('meta:') ? `<option value="strip"${on.get(x.key) === 'strip' ? ' selected' : ''}>Colour strip</option>` : ''}</select>` : '<span class="small muted">colour strip</span>') + '</div>';
+      (x.domains ? '<span class="small muted">diagram (rectangular layout)</span>' : x.numeric ? `<select data-type="${esc(x.key)}"><option value="bar">Bars</option><option value="heat"${on.get(x.key) === 'heat' ? ' selected' : ''}>Heatmap</option>${x.key.startsWith('meta:') ? `<option value="strip"${on.get(x.key) === 'strip' ? ' selected' : ''}>Colour strip</option>` : ''}</select>` : '<span class="small muted">colour strip</span>') + '</div>';
     const meta = srcs.filter((x) => x.key.startsWith('meta:')), own = srcs.filter((x) => !x.key.startsWith('meta:'));
     $('colsBody').innerHTML = (meta.length ? '<h4>From your groups table</h4>' + meta.map(row).join('') : '<div class="small muted">Load a groups table to add your own columns (groups as colour strips, numbers as bars or heatmaps).</div>') +
       '<h4>From the sequences</h4>' + own.map(row).join('') + '<div class="small muted">Shown next to the names in the rectangular and circular layouts.</div>';
@@ -1556,6 +1888,10 @@
     if (V().style === 'dark') p.style.stroke = '#7fb6f0';
     svg.appendChild(p);
   }
+  function asrTip(node, run) {
+    const get = asrFor(run), rec = get && get(node); if (!rec) return '';
+    return `<div>Ancestral ${esc(run.asr.label)}: ` + rec.map((x, i) => (x ? `<b>${esc(x[0])}</b> ${x[1].toFixed(2)}${x[1] < 0.95 ? ` <span class="muted">(${esc(x[2])} ${x[3].toFixed(2)})</span>` : ''}` : '–') + (i < rec.length - 1 ? ' · ' : '')).join('') + '</div>';
+  }
   function supportText(node, sv) {             // both values when IQ-TREE computed SH-aLRT and UFBoot
     const raw = node.support != null ? String(node.support) : '';
     if (raw.includes('/')) { const p = raw.split('/'); return `SH-aLRT ${esc(p[0])} · UFBoot ${esc(p[p.length - 1])}`; }
@@ -1575,7 +1911,7 @@
     } else {
       const k = TreeKit.leafCount(node);
       html = `<b>${esc(n.cladeLabel || (node.collapsed ? 'Collapsed clade' : node === drawn.disp ? 'Root' : 'Clade'))}</b> <span class="muted">${k} sequences</span>` +
-        `<div>${[supportText(node, sv), bl].filter(Boolean).join(' · ')}</div><div class="muted">Click for options</div>`;
+        `<div>${[supportText(node, sv), bl].filter(Boolean).join(' · ')}</div>` + asrTip(node, run) + `<div class="muted">Click for options</div>`;
     }
     tip.innerHTML = html; tip.hidden = false;
     const wrap = $('treeWrap').getBoundingClientRect();
@@ -1665,6 +2001,140 @@
     menu.style.top = Math.min(e.clientY + 8, window.innerHeight - mh - 8) + 'px';
   });
 
+  // ===================== 7b. ancestral residues (IQ-TREE ancestral state reconstruction) =====================
+  // Nodes are matched between trees by the three groups of tips around them, so a result survives re-rooting.
+  function leafHash(name) {
+    let h1 = 2166136261 >>> 0, h2 = 0x9747b28c >>> 0;
+    for (let i = 0; i < name.length; i++) { const c = name.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 ^ c, 0x5bd1e995) >>> 0; h2 = (h2 ^ (h2 >>> 13)) >>> 0; }
+    return [h1, h2];
+  }
+  function nodeKeys(tree) {
+    const hv = new Map(); let total = [0, 0];
+    (function f(n) {
+      if (!n.children.length) { const h = leafHash(String(n.name)); hv.set(n, h); total = [(total[0] ^ h[0]) >>> 0, (total[1] ^ h[1]) >>> 0]; return h; }
+      let a = [0, 0]; for (const c of n.children) { const h = f(c); a = [(a[0] ^ h[0]) >>> 0, (a[1] ^ h[1]) >>> 0]; }
+      hv.set(n, a); return a;
+    })(tree);
+    const fmt = (h) => h[0].toString(36) + '.' + h[1].toString(36), keys = new Map();
+    for (const n of TreeKit.allNodes(tree)) {
+      if (!n.children.length) continue;
+      const parts = n.children.map((c) => fmt(hv.get(c))), h = hv.get(n), rest = [(total[0] ^ h[0]) >>> 0, (total[1] ^ h[1]) >>> 0];
+      if (rest[0] || rest[1]) parts.push(fmt(rest));
+      keys.set(n, parts.sort().join('|'));
+    }
+    return keys;
+  }
+  const plainNewick = (t) => { const f = (n) => (n.children.length ? '(' + n.children.map(f).join(',') + ')' : n.name) + (n === t ? '' : ':' + (+n.len || 0)); return f(t) + ';'; };
+  function asrModel(run, dna) {
+    const m = String(run.model || '');
+    if (run.method === 'iqtree' && m && !/^MFP/.test(m)) return m;
+    if (run.method === 'fasttree') return dna ? (/^GTR/.test(m) ? 'GTR+F' : 'JC') + (/\+G/.test(m) ? '+G4' : '') : ((m.match(/^(LG|WAG|JTT)/) || [, 'LG'])[1]) + (/\+G/.test(m) ? '+G4' : '');
+    return dna ? 'GTR+F+G4' : 'LG+G4';
+  }
+  function asrPositions() {                      // alignment columns (0-based) for the chosen motif or typed positions
+    const a = P.alignment, where = $('asrWhere').value;
+    if (where.startsWith('motif:')) {
+      const pat = P.motifs[+where.slice(6)] && P.motifs[+where.slice(6)].pattern; if (!pat) return { error: 'Choose a motif.' };
+      const r = AlnKit.findMotif(a.rows, pat, a.seqType === 'dna');
+      if (!r.count) return { error: `${pat} is not found in the alignment.` };
+      const cols = [];
+      for (let c = r.col0; c <= r.col1; c++) { const gaps = a.rows.filter((row) => /[-.]/.test(row[c])).length; if (gaps <= a.rows.length / 2) cols.push(c); }
+      return { cols, label: `${pat} (columns ${r.col0 + 1}–${r.col1 + 1})` };
+    }
+    const txt = $('asrCols').value.trim(); if (!txt) return { error: 'Type the positions, for example 785-788.' };
+    const ref = P.alnView.ref && a.ids.includes(P.alnView.ref) ? AlnKit.refNumbers(a.rows[a.ids.indexOf(P.alnView.ref)]) : null;
+    const nums = [];
+    for (const part of txt.split(/[,\s]+/).filter(Boolean)) {
+      const m = part.match(/^(\d+)(?:-(\d+))?$/); if (!m) return { error: `"${part}" is not a position or a range.` };
+      for (let x = +m[1]; x <= +(m[2] || m[1]); x++) nums.push(x);
+    }
+    const cols = nums.map((x) => (ref ? ref.indexOf(x) : x - 1)).filter((c) => c >= 0 && c < a.rows[0].length);
+    if (!cols.length) return { error: 'None of these positions is in the alignment.' };
+    return { cols: [...new Set(cols)].sort((x, y) => x - y).slice(0, 40), label: ref ? `positions ${txt} of ${nameOf(P.alnView.ref)}` : `columns ${txt}` };
+  }
+  function fillAsrPop() {
+    const run = currentRun(), a = P.alignment;
+    const motifs = (P.motifs || []).map((m, i) => `<option value="motif:${i}">Motif ${esc(m.pattern)}</option>`).join('');
+    const cur = $('asrWhere').value;
+    $('asrWhere').innerHTML = motifs + '<option value="cols">Positions I type</option>';
+    if ([...$('asrWhere').options].some((o) => o.value === cur)) $('asrWhere').value = cur;
+    $('asrColsRow').hidden = $('asrWhere').value !== 'cols';
+    $('asrColsLabel').textContent = a && P.alnView.ref && a.ids.includes(P.alnView.ref) ? `Positions in ${nameOf(P.alnView.ref)}` : 'Alignment columns';
+    const why = !run ? 'Build a tree first.' : run.imported ? 'Not available for imported trees (they have no alignment).' : !a ? 'Needs the alignment.' : '';
+    $('asrRun').disabled = !!why;
+    $('asrStatus').textContent = why || (run.asr ? `Done for ${run.asr.label} (${run.asr.model}).` : '');
+    $('asrResRow').hidden = !(run && run.asr);
+    if (run && run.asr) { $('asrShow').checked = run.asr.show !== false; $('asrMode').value = run.asr.mode || 'changes'; $('asrMode').disabled = !$('asrShow').checked; }
+  }
+  $('asrPop').addEventListener('toggle', () => { if ($('asrPop').open) fillAsrPop(); });
+  $('asrWhere').onchange = () => { $('asrColsRow').hidden = $('asrWhere').value !== 'cols'; };
+  $('asrRun').onclick = quick('the ancestral reconstruction', async () => {
+    const run = currentRun(), a = P.alignment; if (!run || !a || run.imported) return;
+    const pos = asrPositions(); if (pos.error) { $('asrStatus').textContent = pos.error; return; }
+    const inTree = new Set(TreeKit.leaves(run.tree).map((l) => l.name));
+    if (![...inTree].every((id) => a.ids.includes(id))) { $('asrStatus').textContent = 'The alignment has changed since this tree was built; build the tree again first.'; return; }
+    if (engines.iqtree.busy) { $('asrStatus').textContent = 'IQ-TREE is busy; try again when the current run has finished.'; return; }
+    const dna = a.seqType === 'dna', model = asrModel(run, dna);
+    const fasta = a.ids.map((id, i) => (inTree.has(id) ? '>' + id + '\n' + a.rows[i].replace(/[^A-Za-z*?-]/g, '-') + '\n' : '')).join('');
+    $('asrRun').disabled = true; $('asrStatus').textContent = `Reconstructing with ${model}…`;
+    try {
+      const r = await engines.iqtree.run({ alignment: fasta, files: { 'fixed.tree': plainNewick(run.tree) }, args: ['-te', '/work/fixed.tree', '-m', model, '--ancestral', '--seed', '1', '-redo'], stateSites: pos.cols.map((c) => c + 1) },
+        { onProgress: (t) => { $('asrStatus').textContent = t.slice(0, 60); } });
+      if (!r.files.state || !r.files.treefile) throw new Error('IQ-TREE gave no ancestral states');
+      const lines = r.files.state.split('\n').filter((l) => l && l[0] !== '#');
+      const head = lines.shift().split('\t'), letters = head.slice(3).map((h) => h.replace(/^p_/, ''));
+      const byNode = new Map();
+      for (const l of lines) {
+        const c = l.split('\t'), probs = c.slice(3).map(Number), ord = probs.map((p, i) => [p, i]).sort((x, y) => y[0] - x[0]);
+        if (!byNode.has(c[0])) byNode.set(c[0], new Map());
+        byNode.get(c[0]).set(+c[1], [letters[ord[0][1]], +ord[0][0].toFixed(3), letters[ord[1][1]], +ord[1][0].toFixed(3)]);
+      }
+      const iq = TreeKit.parseNewick(r.files.treefile), byKey = {};
+      for (const [n, key] of nodeKeys(iq)) {
+        const nm = String(n === iq ? iq.rootLabel || '' : n.support || ''), sites = byNode.get(nm);
+        if (sites) byKey[key] = pos.cols.map((c) => sites.get(c + 1) || null);
+      }
+      run.asr = { cols: pos.cols, label: pos.label, model, date: new Date().toISOString(), byKey, show: true, mode: $('asrMode').value || 'changes' };
+      markDirty(); renderTree({ keepScroll: true }); fillAsrPop();
+      $('asrStatus').textContent = `Done: ${Object.keys(byKey).length} inner nodes, ${pos.cols.length} position${pos.cols.length > 1 ? 's' : ''} (${fmtTime(r.ms / 1000)}).`;
+    } catch (e) { $('asrStatus').textContent = 'Could not reconstruct: ' + e.message; }
+    finally { $('asrRun').disabled = false; }
+  });
+  $('asrShow').onchange = () => { const run = currentRun(); if (run && run.asr) { run.asr.show = $('asrShow').checked; $('asrMode').disabled = !run.asr.show; markDirty(); renderTree({ keepScroll: true }); } };
+  $('asrMode').onchange = () => { const run = currentRun(); if (run && run.asr) { run.asr.mode = $('asrMode').value; markDirty(); renderTree({ keepScroll: true }); } };
+  $('asrClear').onclick = () => { const run = currentRun(); if (run && run.asr) { delete run.asr; markDirty(); renderTree({ keepScroll: true }); fillAsrPop(); } };
+  const ASR_COLS = { light: ['#1d1d1b', '#B35C00', '#C62828'], dark: ['#ecebe6', '#F2B661', '#FF8A80'] };
+  const asrColor = (p, dark) => ASR_COLS[dark ? 'dark' : 'light'][p >= 0.95 ? 0 : p >= 0.7 ? 1 : 2];
+  function asrFor(run) {                         // node -> list of [residue, p, second residue, p] for the displayed tree
+    if (!run || !run.asr || run.asr.show === false) return null;
+    const keys = nodeKeys(run.tree);
+    return (n) => { const k = keys.get(orig(n)); return k ? run.asr.byKey[k] || null : null; };
+  }
+  function asrOptions(run) {
+    const get = asrFor(run); if (!get) return {};
+    const dark = V().style === 'dark', c = ASR_COLS[dark ? 'dark' : 'light'], changes = run.asr.mode !== 'all';
+    const word = (rec) => rec.map((x) => (x ? x[0] : '·')).join('');
+    return {
+      nodeText: (n, parent) => {                 // parent given: label only where the residues differ from the node before
+        const rec = get(n); if (!rec) return null;
+        if (changes && parent) { const pr = get(parent); if (pr && word(pr) === word(rec)) return null; }
+        return { text: rec.map((x) => (x ? x[0] : '·')).join(''), color: asrColor(Math.min(...rec.map((x) => (x ? x[1] : 0))), dark) }; },
+      extraLegend: [{ title: changes ? 'Ancestral residues, shown where they change' : 'Ancestral residues', items: [{ label: 'probability ≥ 0.95', color: c[0] }, { label: '0.70 – 0.95', color: c[1] }, { label: 'below 0.70', color: c[2] }] }],
+    };
+  }
+  $('asrCsv').onclick = () => {
+    const run = currentRun(); if (!run || !run.asr) return;
+    const keys = nodeKeys(run.tree), rows = [['node', 'tips in clade', 'first tip', 'last tip', ...run.asr.cols.flatMap((c) => [`col ${c + 1} residue`, `col ${c + 1} probability`, `col ${c + 1} second`, `col ${c + 1} second probability`])]];
+    let i = 0;
+    for (const n of TreeKit.allNodes(run.tree)) {
+      const rec = n.children.length && run.asr.byKey[keys.get(n)]; if (!rec) continue;
+      const lv = TreeKit.leaves(n);
+      rows.push([++i, lv.length, displayName(lv[0], run), displayName(lv[lv.length - 1], run), ...rec.flatMap((x) => (x ? x : ['', '', '', '']))]);
+    }
+    const csv = rows.map((r) => r.map((x) => (/[",\n]/.test(String(x)) ? '"' + String(x).replace(/"/g, '""') + '"' : x)).join(',')).join('\n');
+    download(fileSafe(P.name) + '_ancestral_residues.csv', csv + '\n', 'text/csv');
+  };
+
   // ===================== 8. groups table: one colour per group everywhere =====================
   function parseTable(text) {
     const lines = text.replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim());
@@ -1687,7 +2157,7 @@
   }
   $('vMeta').onclick = () => $('metaFile').click();
   $('seqMeta').onclick = () => $('metaFile').click();
-  $('metaFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) await loadMetaFile(f); };
+  $('metaFile').onchange = quick('reading the groups table', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) await loadMetaFile(f); });
   function fillMetaControls() {
     const m = P.meta;
     for (const [wrap, sel] of [['metaColWrap', 'metaCol'], ['seqMetaWrap', 'seqMetaCol']]) {
@@ -1890,25 +2360,430 @@
     P.styles = (P.styles || []).filter((x) => x.name !== name); markDirty(); fillStyles();
   };
 
-  // ===================== 10. project files =====================
-  function projectJSON() { return JSON.stringify(Object.assign({}, P, { savedAt: new Date().toISOString(), app: APP.name + ' ' + APP.version })); }
-  $('btnSave').onclick = () => { download(fileSafe(P.name) + '.treeproject.json', projectJSON(), 'application/json'); dirty = false; toast('Project saved to your downloads.'); };
-  $('btnOpen').onclick = () => $('openFile').click();
-  $('openFile').onchange = async (e) => {
-    const f = e.target.files[0]; e.target.value = '';
-    if (!f) return;
-    try {
-      const obj = JSON.parse(await f.text());
-      if (obj.format !== 'phylo-tree-builder-project') throw new Error('This is not a project file from this app.');
-      if (dirty && !confirm('Open this project? Unsaved changes in the current project will be lost.')) return;
-      loadProject(Object.assign(newProject(), obj));
-      dirty = false; toast('Project opened.');
-    } catch (err) { toast('Could not open: ' + err.message, 5000); }
+  // ===================== 10. sessions: several open at once (tabs), session files, autosave, installing =====================
+  // A session is the whole project as JSON, gzip-compressed. It is saved either as a small .phylosense file, or as an .html
+  // file that holds a complete copy of this page with the session inside: a double-click opens it in the browser, on any
+  // computer, without installing anything. Older .treeproject.json files (and plain JSON sessions) open too.
+  const SESSION_EXT = '.phylosense', SESSION_MIME = 'application/x-phylosense';
+  const KINDS = {
+    phylosense: { ext: SESSION_EXT, type: { description: APP.name + ' session', accept: { [SESSION_MIME]: [SESSION_EXT] } } },
+    html: { ext: '.html', type: { description: APP.name + ' session that opens with a double-click', accept: { 'text/html': ['.html'] } } },
   };
-  $('btnNew').onclick = () => { if (dirty && !confirm('Start a new project? Unsaved changes will be lost.')) return; loadProject(newProject()); dirty = false; };
-  $('projectName').onchange = () => { P.name = $('projectName').value.trim() || 'Untitled project'; markDirty(); };
-  function loadProject(p) {
-    P = p; undoStacks.clear(); keptCache = null; metaCache.key = null; viewer.motif = null; zoom = 1;
+  let fileHandle = null;                 // the session file opened or saved last, when the browser lets us save back to it
+  let autosaved = false;                 // the latest changes are already in the browser's autosave
+  function sessionObject(p = P) {
+    return Object.assign({}, p, { format: 'phylosense-session', formatVersion: 2, savedAt: new Date().toISOString(), app: APP.name + ' ' + APP.version });
+  }
+  async function gzipText(text) {
+    if (typeof CompressionStream !== 'function') return new Blob([text], { type: SESSION_MIME });
+    const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+    return new Blob([await new Response(stream).arrayBuffer()], { type: SESSION_MIME });
+  }
+  async function gunzipText(bytes) {
+    if (typeof DecompressionStream !== 'function') throw new Error('this browser cannot read compressed session files; use a current Edge, Chrome or Firefox');
+    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
+  function parseSession(text) {
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { throw new Error('this is not a session file'); }
+    if (obj.format !== 'phylosense-session' && obj.format !== 'phylo-tree-builder-project') throw new Error('this is not a session from this app');
+    return obj;
+  }
+  const SESSION_TAG = /\x3cscript type="application\/x-phylosense-session"[^>]*>([A-Za-z0-9+\/=\s]*)\x3c\/script>\s*/;
+  async function readSessionBlob(blob) {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    if (buf[0] === 0x1f && buf[1] === 0x8b) return parseSession(await gunzipText(buf));
+    const text = new TextDecoder().decode(buf);
+    if (/^\s*</.test(text)) {                     // a session that opens with a double-click (.html)
+      const m = text.match(SESSION_TAG);
+      if (!m || !m[1].trim()) throw new Error('this HTML file holds no ' + APP.name + ' session');
+      return parseSession(await gunzipText(b64ToBytes(m[1])));
+    }
+    return parseSession(text);
+  }
+  const blobToB64 = (blob) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] || ''); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
+  async function sessionBlob(kind) {
+    const gz = await gzipText(JSON.stringify(sessionObject()));
+    if (kind !== 'html') return gz;
+    // this page as it was loaded, with the session inside
+    const page = PAGE_SOURCE.replace(SESSION_TAG, '').replace(/^<html([^>]*?) data-theme="[^"]*"/, '<html$1')
+      .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(P.name)} – ${esc(APP.name)}</title>`)
+      .replace(/<\/body>\s*<\/html>\s*$/, `\x3cscript type="application/x-phylosense-session" id="psSession">${await blobToB64(gz)}\x3c/script>\n\x3c/body>\n\x3c/html>\n`);
+    return new Blob(['<!DOCTYPE html>\n', page], { type: 'text/html' });
+  }
+  function updateDirty() {
+    document.title = (dirty ? '• ' : '') + (P && P.name && !/^Untitled (project|session)$/.test(P.name) ? P.name + ' – ' : '') + APP.name;
+    $('btnSave').classList.toggle('dirty', dirty);
+    renderSessionTabs();
+  }
+  function afterChange() { autosaved = false; updateDirty(); scheduleAutosave(); }
+  // Save: the first time, choose the kind of file; after that it goes back to the same file
+  async function saveSession(as, kind) {
+    const S = cur;
+    if (!kind) {
+      if (!as && S.fileKind) kind = S.fileKind;      // the kind of file the session came from or was saved to
+      else { openSaveMenu(as ? $('btnSaveAs') : $('btnSave'), as); return; }
+    }
+    let blob = await sessionBlob(kind);
+    const same = S.fileName && (kind === 'html' ? /\.html?$/i : /\.phylosense$/i).test(S.fileName);
+    const name = same ? S.fileName : fileSafe(P.name) + KINDS[kind].ext;
+    try {
+      if (window.showSaveFilePicker && (as || !fileHandle || S.fileKind !== kind)) {
+        const other = kind === 'html' ? 'phylosense' : 'html';
+        const h = await window.showSaveFilePicker({ suggestedName: name, types: [KINDS[kind].type, KINDS[other].type], id: 'phylosense-sessions' });
+        const picked = /\.html?$/i.test(h.name) ? 'html' : 'phylosense';             // the other type may be chosen in the dialog
+        if (picked !== kind) { kind = picked; blob = await sessionBlob(kind); }
+        fileHandle = h; S.fileKind = kind; S.fileName = h.name;
+      }
+      if (fileHandle && fileHandle.createWritable) {
+        if (fileHandle.queryPermission && (await fileHandle.queryPermission({ mode: 'readwrite' })) !== 'granted') await fileHandle.requestPermission({ mode: 'readwrite' });
+        const w = await fileHandle.createWritable(); await w.write(blob); await w.close();
+        dirty = false; updateDirty(); autosaveNow(); toast(`Saved ${fileHandle.name}.` + (kind === 'html' ? ' Double-click it to open this session.' : '')); return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;                     // the person closed the save dialog
+      fileHandle = null;                                             // no permission: fall back to a download
+    }
+    S.fileKind = kind;
+    download(name, blob); dirty = false; updateDirty(); autosaveNow();
+    toast('Session saved to your downloads.' + (kind === 'html' ? ' Double-click it to open this session.' : ''));
+  }
+  function openSaveMenu(anchor, as) {
+    const mb = Math.max(1, Math.round(PAGE_SOURCE.length / 1e6));
+    const items = [['phylosense', 'Session file (.phylosense)', `Small. Opens in ${APP.name} with Open… or by dragging it here, and with a double-click once ${APP.name} is installed as an app.`],
+      ['html', 'Double-click file (.html)', `Opens ${APP.name} with this session when you double-click it, on any computer, without installing anything. About ${mb} MB, because it holds ${APP.name} itself.`]];
+    if (isInstalled()) items.reverse();
+    menu.innerHTML = `<div class="ttl">${as ? 'Save a copy of' : 'Save'} “${esc(P.name)}” as</div>` +
+      items.map(([k, t, sub]) => `<button data-kind="${k}" style="max-width:330px"><b>${t}</b><span class="sub">${sub}</span></button>`).join('');
+    menu.onclick = (ev) => { const b = ev.target.closest('[data-kind]'); if (!b) return; closeMenu(); saveSession(true, b.dataset.kind); };
+    menu.hidden = false;
+    const r = anchor.getBoundingClientRect(), mw = menu.offsetWidth;
+    menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8)) + 'px'; menu.style.top = (r.bottom + 6) + 'px';
+  }
+  async function openSessionDialog() {
+    if (window.showOpenFilePicker) {
+      try {
+        const [h] = await window.showOpenFilePicker({ id: 'phylosense-sessions', types: [{ description: APP.name + ' session', accept: { [SESSION_MIME]: [SESSION_EXT], 'text/html': ['.html', '.htm'], 'application/json': ['.json'] } }] });
+        await openSessionFile(await h.getFile(), h); return;
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    $('openFile').click();
+  }
+  async function openSessionFile(file, handle) {
+    try {
+      const obj = await readSessionBlob(file), n = file.name.toLowerCase();
+      const kind = /\.html?$/.test(n) ? 'html' : n.endsWith(SESSION_EXT) ? 'phylosense' : null;
+      const open = sessions.find((S) => (S === cur ? P : S.P).sessionId && (S === cur ? P : S.P).sessionId === obj.sessionId);
+      if (open && !confirm(`“${obj.name}” is already open in a tab. Open the file in another tab anyway?`)) { switchSession(open); return; }
+      if (open) obj.sessionId = undefined;                           // a second copy keeps its own autosave
+      await openInSession(Object.assign(newProject(), obj), { fileHandle: kind && handle ? handle : null, fileKind: kind, fileName: kind ? file.name : null });
+      toast(`Opened ${file.name}.`);
+    } catch (err) { toast('Could not open: ' + err.message, 5000); }
+  }
+  $('btnSave').onclick = () => saveSession(false);
+  $('btnSaveAs').onclick = () => saveSession(true);
+  $('btnOpen').onclick = openSessionDialog;
+  $('openFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) await openSessionFile(f, null); };
+  $('btnNew').onclick = () => openInSession(newProject(), { tab: 'seqs' });
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'n') { e.preventDefault(); $('btnNew').click(); return; }
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 's') { e.preventDefault(); saveSession(e.shiftKey); }
+    else if (k === 'o') { e.preventDefault(); openSessionDialog(); }
+  });
+  // files opened with the installed app (double-click a .phylosense, FASTA or tree file): sessions open in new tabs
+  if ('launchQueue' in window) {
+    window.launchQueue.setConsumer(async (params) => {
+      if (!params || !params.files || !params.files.length) return;
+      for (const h of params.files) {
+        const f = await h.getFile(), n = f.name.toLowerCase();
+        if (n.endsWith(SESSION_EXT) || n.endsWith('.json') || /\.html?$/.test(n)) { await openSessionFile(f, h); continue; }
+        if (/\.(nwk|newick|tree|tre|treefile|nex|nexus)$/.test(n)) await importTreeFile(f);
+        else { showTab('seqs'); await addFiles([f]); }
+      }
+    });
+  }
+
+  // ---- several sessions open at once: one tab each ----
+  // The page shows one session at a time. Switching keeps everything of the others in memory, and an alignment, tree or
+  // BLAST search that is running carries on in its own session; quick look-ups (taxonomy, domains…) finish first.
+  const sessions = [];
+  let cur = null, sessionSeq = 0, alnOwner = null, buildOwner = null;
+  const shortJobs = new Set();
+  const hasContent = (p) => !!(p && (p.seqs.length || p.runs.length));
+  const projOf = (S) => (S === cur ? P : S.P);
+  const sessionBusy = (S) => !!(S.running.aln || S.running.tree || S.blast || alnOwner === S || buildOwner === S);
+  function makeSession(p, info = {}) {
+    return Object.assign({ id: 'T' + (++sessionSeq), P: p, dirty: false, autosaved: true, fileHandle: null, fileKind: null, undo: new Map(),
+      running: { aln: null, tree: null }, ui: null, tab: null, hitsState: null, blast: null, done: false, fileName: null }, info);
+  }
+  function quick(name, fn) {                     // a short job: the session cannot be switched until it ends
+    return async (...args) => { shortJobs.add(name); try { return await fn(...args); } finally { shortJobs.delete(name); } };
+  }
+  const currentTab = () => ['home', 'seqs', 'aln', 'tree'].find((t) => !$('tab-' + t).hidden) || 'seqs';
+  // pieces of the page that belong to one session (status lines, program output)
+  const SESSION_UI = ['alnStatus', 'alnProgress', 'buildStatus', 'buildProgress', 'fetchStatus', 'alnLog', 'buildLog'];
+  const ui = {           // write to the page when that session is shown, otherwise into its stored copy
+    html(S, id, v) { if (S === cur) $(id).innerHTML = v; else if (S.ui) S.ui[id] = v; },
+    text(S, id, v) { this.html(S, id, esc(v)); },
+    log(S, id, t) { if (S === cur) appendLog($(id), t); else if (S.ui) { const L = (S.ui[id] || '') + esc(t) + '\n'; S.ui[id] = L.length > 400000 ? L.slice(-300000) : L; } },
+  };
+  function stashSession() {
+    const S = cur; if (!S) return;
+    Object.assign(S, { P, dirty, autosaved, fileHandle, undo: undoStacks, running, tab: currentTab() });
+    S.hitsState = { hits, add: blastQueryToAdd, info: lastHitsInfo, open: !$('hitsPanel').hidden };
+    S.ui = Object.fromEntries(SESSION_UI.map((id) => [id, $(id).innerHTML]));
+    if (!autosaved && hasContent(P)) autosaveNow(S);
+  }
+  function restoreSession(S, opts = {}) {
+    P = S.P; dirty = S.dirty; autosaved = S.autosaved; fileHandle = S.fileHandle; undoStacks = S.undo; running = S.running;
+    const hs = S.hitsState || {}; hits = hs.hits || []; blastQueryToAdd = hs.add || null; lastHitsInfo = hs.info || null;
+    loadProject(P, { tab: opts.tab || S.tab, home: opts.home });
+    for (const id of SESSION_UI) $(id).innerHTML = (S.ui && S.ui[id]) || '';
+    $('hitsPanel').hidden = true;
+    if (hs.open && hits.length && lastHitsInfo) showHits(lastHitsInfo.total, lastHitsInfo.blast);
+    $('livePanel').hidden = !(live && live.S === S && live.stages);
+    if (live && live.S === S) { drawLive(); renderRuns(); }
+    S.done = false; jobButtons(); renderSessionTabs(); updateDirty();
+  }
+  function switchSession(S, opts) {
+    if (!S || S === cur) return true;
+    if (shortJobs.size) { toast(`One moment: ${[...shortJobs][0]} is still running in this session.`); return false; }
+    closeMenu(); stashSession(); cur = S; restoreSession(S, opts);
+    return true;
+  }
+  // a new tab for a project (an untouched empty session is reused)
+  async function openInSession(p, info = {}) {
+    const blank = cur && !hasContent(P) && !dirty && !fileHandle && !sessionBusy(cur) && !shortJobs.size;
+    const S = makeSession(p, { fileHandle: info.fileHandle || null, fileKind: info.fileKind || null, fileName: info.fileName || null, autosaved: true });
+    if (blank) { const i = sessions.indexOf(cur); sessions[i] = S; cur = null; } else sessions.push(S);
+    if (cur && !switchSession(S, info)) { sessions.splice(sessions.indexOf(S), 1); renderSessionTabs(); return null; }
+    if (!cur) { cur = S; restoreSession(S, info); }
+    if (hasContent(p)) autosaveNow(S);
+    return S;
+  }
+  async function closeSession(S) {
+    if (!S) return;
+    const p = projOf(S), isDirty = S === cur ? dirty : S.dirty;
+    if (S === cur && shortJobs.size) { toast(`One moment: ${[...shortJobs][0]} is still running in this session.`); return; }
+    if (sessionBusy(S)) {
+      if (!confirm(`Something is still running in “${p.name}”. Stop it and close the session?`)) return;
+      if (buildOwner === S && runningEngine) runningEngine.stop();
+      if (alnOwner === S) engines.mafft.stop();
+      if (S.blast) S.blast.stop = true;
+    } else if (isDirty && hasContent(p) && !confirm(`“${p.name}” has changes that are not saved to a file. Close it anyway?\n\nA copy stays under Recent sessions on the Home screen.`)) return;
+    if (hasContent(p)) await autosaveNow(S);
+    const i = sessions.indexOf(S);
+    sessions.splice(i, 1);
+    if (S === cur) {
+      cur = null;
+      const next = sessions[Math.min(i, sessions.length - 1)];
+      if (next) { cur = next; restoreSession(next); }
+      else await openInSession(newProject(), { home: true });
+    }
+    renderSessionTabs(); if (!$('tab-home').hidden) renderHome();
+  }
+  function renderSessionTabs() {
+    const box = $('sessionTabs'), inp = $('projectName');
+    if (!box || !cur) return;
+    if (document.activeElement === inp) return;    // not while someone is typing the name
+    inp.remove(); box.textContent = '';
+    for (const S of sessions) {
+      const on = S === cur, p = projOf(S), d = on ? dirty : S.dirty;
+      const t = document.createElement('div');
+      t.className = 'stab' + (on ? ' on' : ''); t.dataset.sid = S.id; t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', String(on));
+      if (sessionBusy(S)) t.insertAdjacentHTML('beforeend', '<span class="spin" title="Running"></span>');
+      if (on) { inp.value = p.name; inp.size = Math.max(8, Math.min(26, p.name.length + 1)); t.appendChild(inp); }
+      else { const n = document.createElement('span'); n.className = 'nm'; n.textContent = p.name; t.appendChild(n); t.title = `Switch to “${p.name}”`; }
+      if (S.done && !on) t.insertAdjacentHTML('beforeend', '<i class="ddot" title="Finished while you were in another session"></i>');
+      else if (d && hasContent(p)) t.insertAdjacentHTML('beforeend', '<i class="udot" title="Changes not saved to a file"></i>');
+      if (sessions.length > 1 || hasContent(p)) t.insertAdjacentHTML('beforeend', `<button class="x" data-close="${S.id}" title="Close this session" aria-label="Close ${esc(p.name)}">✕</button>`);
+      box.appendChild(t);
+    }
+    const a = box.querySelector('.stab.on'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    tabFades();
+  }
+  function tabFades() {                          // a fade at the edge of the tab strip shows that more tabs are hidden there
+    const b = $('sessionTabs');
+    b.classList.toggle('fl', b.scrollLeft > 2); b.classList.toggle('fr', b.scrollLeft + b.clientWidth < b.scrollWidth - 2);
+  }
+  $('sessionTabs').addEventListener('scroll', tabFades, { passive: true });
+  window.addEventListener('resize', tabFades);
+  $('sessionTabs').addEventListener('wheel', (e) => {      // the mouse wheel scrolls the tab strip sideways
+    const b = $('sessionTabs');
+    if (b.scrollWidth > b.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { b.scrollLeft += e.deltaY; e.preventDefault(); }
+  }, { passive: false });
+  $('sessionTabs').addEventListener('click', (e) => {
+    const x = e.target.closest('[data-close]');
+    if (x) { e.stopPropagation(); closeSession(sessions.find((S) => S.id === x.dataset.close)); return; }
+    const t = e.target.closest('.stab'); if (!t || e.target === $('projectName')) return;
+    switchSession(sessions.find((S) => S.id === t.dataset.sid));
+  });
+  $('sessionTabs').addEventListener('auxclick', (e) => { const t = e.target.closest('.stab'); if (t && e.button === 1) { e.preventDefault(); closeSession(sessions.find((S) => S.id === t.dataset.sid)); } });
+  $('projectName').addEventListener('input', () => { $('projectName').size = Math.max(8, Math.min(26, $('projectName').value.length + 1)); });
+  $('projectName').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') $('projectName').blur(); });
+  $('projectName').addEventListener('blur', () => renderSessionTabs());
+  // buttons of the long jobs follow the session shown; the programs run one job at a time
+  function jobButtons() {
+    const S = cur;
+    $('btnAlign').disabled = !!alnOwner; $('btnAlignStop').disabled = alnOwner !== S;
+    $('btnAlign').title = alnOwner && alnOwner !== S ? `MAFFT is aligning “${projOf(alnOwner).name}”; wait until it finishes` : '';
+    $('btnBuild').disabled = !!buildOwner; $('btnBuildStop').disabled = buildOwner !== S;
+    $('btnBuild').title = buildOwner && buildOwner !== S ? `A tree is being built in “${projOf(buildOwner).name}”; wait until it finishes` : '';
+    $('btnBlast').disabled = !!S.blast; $('btnBlastStop').hidden = !S.blast;
+  }
+  function sessionChanged(S) {                   // a job changed a session: keep it (also when it is not shown)
+    if (S === cur) { markDirty(); return; }
+    S.dirty = true; S.autosaved = false; autosaveNow(S); renderSessionTabs();
+  }
+  function jobFinished(S, msg) {                 // a job ended while its session was not shown
+    if (S === cur) return;
+    S.done = true; renderSessionTabs(); if (msg) toast(msg, 4000);
+  }
+  window.addEventListener('beforeunload', (e) => {
+    const unsafe = sessions.some((S) => (S === cur ? dirty && !autosaved : S.dirty && !S.autosaved) && hasContent(projOf(S)));
+    if (unsafe || sessions.some(sessionBusy)) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // ---- autosave: the session is kept in this browser (IndexedDB) a few seconds after each change ----
+  const idb = {
+    db: null,
+    open() {
+      if (this.db) return Promise.resolve(this.db);
+      return new Promise((resolve, reject) => {
+        let r; try { r = indexedDB.open(APP.name, 1); } catch (e) { reject(e); return; }
+        r.onupgradeneeded = () => r.result.createObjectStore('sessions', { keyPath: 'id' });
+        r.onsuccess = () => { this.db = r.result; resolve(this.db); };
+        r.onerror = () => reject(r.error);
+      });
+    },
+    async req(mode, fn) {
+      const db = await this.open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction('sessions', mode), q = fn(t.objectStore('sessions'));
+        t.oncomplete = () => resolve(q ? q.result : undefined); t.onerror = () => reject(t.error); t.onabort = () => reject(t.error);
+      });
+    },
+    put(rec) { return this.req('readwrite', (st) => st.put(rec)); },
+    del(id) { return this.req('readwrite', (st) => st.delete(id)); },
+    get(id) { return this.req('readonly', (st) => st.get(id)); },
+    all() { return this.req('readonly', (st) => st.getAll()); },
+  };
+  const KEEP_SESSIONS = 10;
+  let autosaveTimer = null;
+  function scheduleAutosave() { clearTimeout(autosaveTimer); autosaveTimer = setTimeout(() => autosaveNow(), 2500); }
+  function sessionSummary(p) {
+    const a = p.alignment;
+    return { seqs: (p.seqs || []).length, aln: a ? `${a.rows.length} × ${a.rows[0].length}` : '', trees: (p.runs || []).length };
+  }
+  async function autosaveNow(S = cur) {            // keep a session in this browser (the one shown, unless another is given)
+    if (S === cur) clearTimeout(autosaveTimer);
+    const p = S ? projOf(S) : P;
+    if (!hasContent(p)) return;
+    if (!p.sessionId) p.sessionId = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    try {
+      const data = await gzipText(JSON.stringify(sessionObject(p)));
+      await idb.put({ id: p.sessionId, name: p.name, savedAt: Date.now(), summary: sessionSummary(p), data });
+      if (S === cur) autosaved = true; else if (S) S.autosaved = true;
+      const all = (await idb.all()).sort((x, y) => y.savedAt - x.savedAt);
+      const open = new Set(sessions.map((x) => projOf(x).sessionId));
+      for (const old of all.slice(KEEP_SESSIONS)) if (!open.has(old.id)) await idb.del(old.id);
+      if (!$('tab-home').hidden) renderRecent();
+    } catch (e) { /* autosave is a convenience; saving to a file always works */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    for (const S of sessions) if ((S === cur ? !autosaved : !S.autosaved)) autosaveNow(S);
+  });
+  async function openRecent(id) {
+    try {
+      const open = sessions.find((S) => projOf(S).sessionId === id);
+      if (open) { if (switchSession(open)) showTab(P.runs.length ? 'tree' : P.alignment ? 'aln' : 'seqs'); return; }
+      const rec = await idb.get(id); if (!rec) { toast('That session is no longer stored.'); renderRecent(); return; }
+      const obj = await readSessionBlob(rec.data);
+      if (await openInSession(Object.assign(newProject(), obj))) toast(`Opened "${rec.name}".`);
+    } catch (e) { toast('Could not open: ' + e.message, 5000); }
+  }
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toLocaleDateString(); };
+  const summaryText = (x) => [x.seqs ? `${x.seqs} sequences` : '', x.aln ? `alignment ${x.aln}` : '', x.trees ? `${x.trees} tree${x.trees > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || 'empty';
+  async function renderRecent() {
+    let list = [];
+    try { list = (await idb.all()).sort((x, y) => y.savedAt - x.savedAt); } catch (e) { list = []; }
+    $('homeRecentCard').hidden = !list.length;
+    const open = new Set(sessions.map((S) => projOf(S).sessionId).filter(Boolean));
+    $('homeRecent').innerHTML = list.map((r) => `<div class="ritem"><div><b>${esc(r.name || UNTITLED)}</b>${open.has(r.id) ? `<span class="cur">${P && P.sessionId === r.id ? 'shown now' : 'open in a tab'}</span>` : ''}<div class="small muted">${esc(summaryText(r.summary || {}))} · saved ${esc(ago(r.savedAt))}</div></div>
+      <span class="row"><button class="small" data-ropen="${esc(r.id)}">${open.has(r.id) ? (P && P.sessionId === r.id ? 'Continue' : 'Switch to it') : 'Open'}</button>${open.has(r.id) ? '' : `<button class="small iconly" data-rdel="${esc(r.id)}" title="Remove from this list">✕</button>`}</span></div>`).join('');
+  }
+  $('homeRecent').addEventListener('click', async (e) => {
+    const o = e.target.closest('[data-ropen]'), d = e.target.closest('[data-rdel]');
+    if (o) openRecent(o.dataset.ropen);
+    else if (d) { await idb.del(d.dataset.rdel).catch(() => {}); renderRecent(); }
+  });
+  $('homeRecentClear').onclick = async () => {
+    if (!confirm('Remove all recent sessions from this browser? Session files you saved are not affected.')) return;
+    const open = new Set(sessions.map((S) => projOf(S).sessionId));
+    try { for (const r of await idb.all()) if (!open.has(r.id)) await idb.del(r.id); } catch (e) { /* ignore */ }
+    renderRecent();
+  };
+
+  // ---- installing as an app (Edge and Chrome offer it when the page comes from a web site) ----
+  let installEvt = null;
+  const isInstalled = () => !!(window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches));
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; updateInstallUI(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; updateInstallUI(); toast(`${APP.name} is installed: find it in your Start menu or app list.`); });
+  function updateInstallUI() {
+    const can = !!installEvt && !isInstalled();
+    $('btnInstall').hidden = !can; $('homeInstallBtn').hidden = !can;
+    $('homeInstallText').innerHTML = isInstalled()
+      ? `${esc(APP.name)} is running as an installed app. Double-click a .phylosense file to open it here.`
+      : can ? `Install ${esc(APP.name)} to give it its own window and a Start-menu entry. The installed app works without internet and opens .phylosense session files when you double-click them.`
+      : location.protocol === 'file:'
+        ? `This file already works offline. To install ${esc(APP.name)} as an app, open the online version, <a href="${esc(APP.url)}" target="_blank" rel="noopener">${esc(APP.url.replace(/^https?:\/\//, ''))}</a>, in Edge or Chrome and click <b>Install</b>.`
+        : 'Use the browser menu to install this site as an app (in Edge: Apps → Install this site as an app).';
+  }
+  const doInstall = async () => { if (!installEvt) return; const e = installEvt; e.prompt(); try { await e.userChoice; } catch (er) { /* closed */ } installEvt = null; updateInstallUI(); };
+  $('btnInstall').onclick = doInstall; $('homeInstallBtn').onclick = doInstall;
+
+  // ---- the Home screen ----
+  const DEMO_NWK = '__DEMO_NWK__';
+  const DEMO_GROUPS = { Ecoli: 0, Vchole: 0, Hinflu: 0, Paerug: 0, Xfasti: 0, Baphid: 0, Bsubti: 1, Spneum: 1, Sorali: 1, Nmenin: 2, Ngonor: 2, Nlacta: 2, Nciner: 2, Nflave: 2, Rconor: 3, Rtyphi: 3, Rprowa: 3, Rbelli: 3, Rfelis: 3, Mxanth: 5, Aaeoli: 4 };
+  let homeArtKey = '';
+  function renderHomeArt() {
+    const key = document.documentElement.dataset.theme + ':' + PALETTE.join('');
+    if (key === homeArtKey) return; homeArtKey = key;
+    try {
+      const t = TreeKit.ladderize(TreeKit.midpointRoot(TreeKit.parseNewick(DEMO_NWK)));
+      const g = (l) => DEMO_GROUPS[(l.name.split('_')[1] || '')] ?? 4;
+      const pure = new Map();
+      (function w(n) { if (!n.children.length) { pure.set(n, g(n)); return; } n.children.forEach(w); const v = n.children.map((c) => pure.get(c)); pure.set(n, v.every((x) => x === v[0]) ? v[0] : null); })(t);
+      (function m(n, inside) { const v = pure.get(n); if (v != null && !inside && n.children.length && n !== t) n.color = PALETTE[v]; n.children.forEach((c) => m(c, inside || (v != null && n !== t))); })(t, false);
+      const r = TreeKit.render(t, { layout: 'half', phylogram: false, curved: true, cladeFill: 'wedge', names: false, width: 560, fontSize: 13, lineWidth: 1.6,
+        support: 'off', interactive: false, showLegend: false, background: false, style: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'publication',
+        columns: [{ type: 'strip', title: '', color: (l) => PALETTE[g(l)] }] });
+      $('homeArt').innerHTML = r.svg;
+    } catch (e) { $('homeArt').innerHTML = ''; }
+  }
+  function renderHome() {
+    renderHomeArt();
+    const has = P && (P.seqs.length || P.runs.length);
+    $('homeContinueCard').hidden = !has;
+    if (has) {
+      $('homeContinueInfo').textContent = `${P.name} · ${summaryText(sessionSummary(P))}` + (dirty ? ' · not saved to a file yet' : '');
+      const b = [['seqs', 'Sequences'], ['aln', 'Alignment'], ['tree', 'Tree']].filter(([t]) => t === 'seqs' || (t === 'aln' ? P.alignment || P.seqs.length : P.runs.length || P.alignment));
+      $('homeContinueBtns').innerHTML = b.map(([t, l], i) => `<button class="${i === b.length - 1 ? 'primary' : ''}" data-go="${t}">${l} →</button>`).join('');
+    }
+    renderRecent(); updateInstallUI();
+  }
+  $('homeContinueBtns').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) showTab(b.dataset.go); });
+  $('btnHome').onclick = () => showTab('home');
+  $('homeStart').onclick = async () => { if (hasContent(P)) { if (!(await openInSession(newProject(), { tab: 'seqs' }))) return; } showTab('seqs'); };
+  $('homeExample').onclick = async () => { if (hasContent(P)) { if (!(await openInSession(newProject(), { tab: 'seqs' }))) return; } showTab('seqs'); $('exPbp').click(); };
+  $('homeOpen').onclick = openSessionDialog;
+  $('homeTree').onclick = () => $('treeFile').click();
+  $('projectName').onchange = () => { P.name = $('projectName').value.trim() || UNTITLED; markDirty(); };
+  function loadProject(p, opts = {}) {
+    P = p; keptCache = null; metaCache.key = null; viewer.motif = null; zoom = 1; panelSig = '';
     const oldView = P.view || {};
     P.view = Object.assign(defaultView(), oldView);
     if (oldView.showSupport === false && !oldView.support) P.view.support = 'off';
@@ -1919,8 +2794,8 @@
     $('projectName').value = P.name;
     fillTreeOptions(); fillMetaControls();
     renderSeqs(); refreshAlignmentState(); renderRuns();
-    $('alnStatus').innerHTML = ''; $('buildStatus').innerHTML = ''; $('livePanel').hidden = true; $('motifInfo').textContent = '';
-    showTab(P.runs.length ? 'tree' : P.alignment ? 'aln' : 'seqs');
+    $('motifInfo').textContent = '';
+    showTab(opts.home ? 'home' : opts.tab || (P.runs.length ? 'tree' : P.alignment ? 'aln' : 'seqs'));
   }
 
   // ===================== 10b. the guide =====================
@@ -1963,6 +2838,40 @@
   $('guideFind').addEventListener('input', () => { guideHit = -1; });
   $('guideFind').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); findInGuide($('guideFind').value); } });
 
+  // ===================== 10c. side panels: the options in categories =====================
+  const SECT_KEY = APP.name + '-sections', SIDE_KEY = APP.name + '-panels';
+  const sectState = store.get(SECT_KEY, {}), sideState = store.get(SIDE_KEY, {});
+  function setPanelFolded(panel, on) {
+    const ws = document.querySelector(`.side[data-panel="${panel}"]`).closest('.ws');
+    if (ws.classList.contains('collapsed') === on) return;
+    ws.classList.toggle('collapsed', on); sideState[panel] = on; store.set(SIDE_KEY, sideState);
+    const tog = ws.querySelector('.side-tog'); tog.title = on ? 'Show the options' : 'Hide this panel'; tog.setAttribute('aria-label', tog.title);
+    requestAnimationFrame(() => {                // the main area changed width
+      if (panel === 'tree' && !$('tab-tree').hidden) renderTree({ keepScroll: true });
+      if (panel === 'aln' && !$('tab-aln').hidden && P.alignment) { drawOverview(); sizeDetail(); drawDetail(); }
+    });
+  }
+  for (const aside of document.querySelectorAll('.side')) {
+    const panel = aside.dataset.panel, ws = aside.closest('.ws');
+    if (sideState[panel]) { ws.classList.add('collapsed'); const tog = ws.querySelector('.side-tog'); tog.title = 'Show the options'; }
+    aside.querySelector('.side-tog').onclick = () => setPanelFolded(panel, !ws.classList.contains('collapsed'));
+    for (const d of aside.querySelectorAll('details.sect')) {
+      const key = panel + ':' + d.dataset.sect;
+      if (key in sectState) d.open = !!sectState[key]; else if (sectState['*']) d.open = true;
+      d.addEventListener('toggle', () => { sectState[key] = d.open; store.set(SECT_KEY, sectState); });
+      d.querySelector('summary').addEventListener('click', (e) => {          // on the folded rail an icon opens its category
+        if (!ws.classList.contains('collapsed')) return;
+        e.preventDefault(); setPanelFolded(panel, false); d.open = true;
+        requestAnimationFrame(() => d.scrollIntoView({ block: 'nearest' }));
+      });
+    }
+  }
+  // the panels sit below the sticky header, whatever its height
+  const topbar = document.querySelector('.topbar');
+  const setHdr = () => document.documentElement.style.setProperty('--hdr', topbar.offsetHeight + 'px');
+  if (window.ResizeObserver) new ResizeObserver(setHdr).observe(topbar);
+  setHdr();
+
   // ===================== 11. tabs and start-up =====================
   function setStep(tab, cls, info, pct) {
     const el = document.querySelector(`.step[data-tab="${tab}"]`);
@@ -1992,7 +2901,8 @@
     }
   }
   function showTab(name) {
-    for (const s of ['seqs', 'aln', 'tree']) $('tab-' + s).hidden = s !== name;
+    for (const s of ['home', 'seqs', 'aln', 'tree']) $('tab-' + s).hidden = s !== name;
+    if (name === 'home') renderHome();
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
     if (name === 'aln') renderAlignment();
     if (name === 'tree') { updateTabs(); renderRuns(); renderTree(); }
@@ -2002,12 +2912,26 @@
   $('goAlign').onclick = () => showTab('aln');
   $('goTree').onclick = () => showTab('tree');
   $('treeGoAln').onclick = () => showTab('aln');
-  $('btnTheme').onclick = () => { const order = ['auto', 'light', 'dark'], cur = store.get(THEME_KEY, 'auto'); store.set(THEME_KEY, order[(order.indexOf(cur) + 1) % 3]); themeChanged(); };
+  $('btnTheme').onclick = () => { store.set(THEME_KEY, document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); themeChanged(); };
+  $('btnTheme').oncontextmenu = (e) => { e.preventDefault(); store.set(THEME_KEY, 'auto'); themeChanged(); toast('The colour theme now follows your computer.'); };
   if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (store.get(THEME_KEY, 'auto') === 'auto') themeChanged(); });
 
   applyTheme();
   P = newProject();
-  loadProject(P);
+  cur = makeSession(P); sessions.push(cur);
+  running = cur.running; undoStacks = cur.undo;  // the page and the first session share their job state from the start
+  loadProject(P, { home: !/^#(seqs|aln|tree)$/.test(location.hash) });   // PhyloSense.html#seqs opens straight on a step
+  updateDirty(); jobButtons();
+  (async () => {                                 // this page is a session file: open the session inside it
+    if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
+    const tag = $('psSession'); if (!tag || !tag.textContent.trim()) return;
+    try {
+      const obj = parseSession(await gunzipText(b64ToBytes(tag.textContent)));
+      const file = decodeURIComponent(location.pathname.split('/').pop() || '');
+      await openInSession(Object.assign(newProject(), obj), { fileKind: 'html', fileName: file });
+      toast(`Opened ${file || obj.name}. Save (Ctrl+S) asks once where to save; choose this same file to update it.`, 6000);
+    } catch (e) { toast('The session in this file could not be opened: ' + e.message, 6000); }
+  })();
   for (const e of Object.values(engines)) e.start();
   // expose a few things for automated tests
   // About & licences (the text is packed into the page by build.py)
@@ -2028,5 +2952,5 @@
     if ('serviceWorker' in navigator) exists('sw.js').then((ok) => { if (ok) navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
 
-  window.__app = { get project() { return P; }, engines, showTab, TreeKit };
+  window.__app = { get project() { return P; }, get sessions() { return sessions.map((S) => ({ id: S.id, name: projOf(S).name, current: S === cur, dirty: S === cur ? dirty : S.dirty, busy: sessionBusy(S), fileKind: S.fileKind })); }, engines, showTab, TreeKit };
 })();

@@ -4,7 +4,7 @@ pre-aligned input, colouring from a table, and a 300-sequence data set."""
 import json, pathlib, sys, time
 from playwright.sync_api import sync_playwright
 
-APP = "file:///home/claude/treeapp/dist/PhyloSense.html"
+APP = "file:///home/claude/treeapp/dist/PhyloSense.html#seqs"
 OUT = pathlib.Path("/home/claude/treeapp/tests/out"); OUT.mkdir(exist_ok=True)
 T = pathlib.Path("/home/claude/testdata")
 res = {}
@@ -39,6 +39,7 @@ which = sys.argv[1].split(",") if len(sys.argv) > 1 else ["dna", "coding", "fetc
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path="/usr/bin/google-chrome")
     ctx = browser.new_context(viewport={"width": 1366, "height": 900}, accept_downloads=True)
+    ctx.add_init_script("try { localStorage.setItem('PhyloSense-sections', JSON.stringify({'*': true})) } catch (e) {}")   # 2.2: every options section in the side panels starts open
     errors = []
 
     if "dna" in which:
