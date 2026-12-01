@@ -236,13 +236,30 @@ Everything in this section is in the options panel of the Tree page, in the cate
 - **Style**: *Publication* (black on white, coloured bands), *Presentation* (thicker, coloured branches) or *Dark*.
 - **Clade shading** (in *Colours and groups*): *Bands* shade a coloured clade from its node to the names; *Wedges* shade it from the root outwards.
 - **Names**: untick to hide the names and show small dots instead (hover a dot to see the name).
-- **Palette**: *Colour-blind safe* (based on the Okabe–Ito colours, the default) or *Vibrant*. Clade colours made from groups follow the palette.
+- **Palette** (in *Colours and groups*): 24 colour sets for groups, in three kinds; see *Colour palettes* below. Clade colours made from groups follow the palette.
 - **Elegant look** applies a half circle, curved branches, coloured wedges, a cladogram and no names in one click; **Classic look** goes back to a rectangular tree with branch lengths and names.
 - **Italic species**, **Line up names** and **Text** size do what they say.
+
+### Colour palettes
+
+**Palette** (in *Colours and groups*) sets the colours of groups, taxonomy, colour strips and protein domains. The strip under the menu shows the colours in the order the groups get them (the order in which the groups first appear in your table). Groups beyond the last colour are grey and listed as "other". Colours you picked yourself for a clade or a name stay as they are.
+
+| Kind | Palettes (number of colours) | Good for |
+|---|---|---|
+| Colour-blind safe | Okabe–Ito (the default, 12), Tol Bright (6), Tol Muted (9), Tol Light (8, pale), Viridis and Cividis (ordered) | Papers and posters: readers with colour-vision deficiency can still tell the groups apart |
+| Journal styles | Nature style (NPG, 10), Science style (AAAS, 9), NEJM style (8), Lancet style (7), JAMA style (7), JCO style (10), BMJ (9), Frontiers (10) | Matching the look of figures in these journals |
+| Charts and slides | Tableau 10 (the default of matplotlib and D3, 10), Tableau 20 (19), ColorBrewer Set1 (9), Set2 (7), Dark2 (8) and Paired (12), Office 2023 and later (6), Office 2013–2022 (6), Observable 10, Vibrant (10) | Matching charts made in Python, R, Excel or PowerPoint |
+
+- **Okabe–Ito**: the first six colours are from Okabe and Ito's colour-universal design, the next six from Paul Tol's *Muted* set. The *Tol* sets are Paul Tol's colour-blind safe sets.
+- **Viridis** and **Cividis** go from dark to light and are spread evenly over however many groups there are (up to 12). They suit groups with a natural order, such as years or sites along a gradient. The palest yellow end is left out so that coloured names stay readable.
+- **Journal styles** are the colour sets collected in the ggsci package for R (Nan Xiao), inspired by figures in these journals; the journals do not require them.
+- **Left out on purpose**: greys that look like the "other" grey, and near-black, which looks like the branches and disappears on a dark background.
+- **Tip**: with many groups, choose a palette with enough colours (Okabe–Ito, Paired or Tableau 20), or colour by a higher rank (for example family instead of genus). Pale sets (*Tol Light*, *Set2*) work well as clade shading but make coloured names harder to read.
 
 ### Clades
 
 - **Colour clades by group** colours every largest clade whose sequences all belong to one group and names the biggest clade of each group. If all sequences share a higher group (for example the domain *Bacteria*), that name is written under the root of the half circle.
+- **Clade names are kept apart.** In the circular and half-circle layouts the names are written outside their coloured arcs. When small neighbouring clades leave too little room, their names move apart along the ring and a thin line joins each name to its arc; if the ring is very crowded, a name moves one line further out. In the rectangular layout, names that would touch are spread up and down. A named clade inside another named clade gets its own arc or bracket, one step further out.
 - **Click a node** to colour a clade, name it, collapse it into a triangle, swap its branches or root the tree there. Click the root to *Name the root*. Click a name to colour that name.
 - **Remove clade colours** clears all clade colours and names. **Undo** reverses any tree edit.
 

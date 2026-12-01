@@ -6,7 +6,7 @@ type: software
 authors:
   - family-names: Kumar
     given-names: Neeraj
-version: "2.1"
+version: "2.3"
 date-released: "2026-12-01"
 license: GPL-2.0-or-later
 repository-code: "https://github.com/neyraz/PhyloSense"

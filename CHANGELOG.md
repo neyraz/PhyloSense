@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3 (1 December 2026)
+
+**Clade names**
+- Clade names no longer overlap. In the circular and half-circle layouts, names of small neighbouring clades move apart along the ring, with a thin line back to their arc; on a very crowded ring a name moves one line further out. In the rectangular layout, names that would touch are spread up and down.
+- A named clade inside another named clade gets its own arc or bracket, one step further out.
+
+**Colour palettes**
+- 24 palettes instead of 2, in three kinds: **colour-blind safe** (Okabe–Ito, Tol Bright, Muted and Light, Viridis, Cividis), **journal styles** (Nature, Science, NEJM, Lancet, JAMA, JCO, BMJ, Frontiers) and **charts and slides** (Tableau 10 and 20, ColorBrewer Set1, Set2, Dark2 and Paired, Office, Observable, Vibrant).
+- The palette menu has moved to *Colours and groups*, with a strip that shows its colours. Viridis and Cividis spread from dark to light over however many groups there are.
+
 ## 2.2 (1 December 2026)
 
 **Simpler screens**

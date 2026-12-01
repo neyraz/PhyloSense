@@ -192,6 +192,36 @@
   }
   const labelSVG = (t, italic) => (italic ? italicParts(String(t)).filter((p) => p[0]).map(([s, it]) => (it ? `<tspan font-style="italic">${esc(s)}</tspan>` : esc(s))).join('') : esc(t));
 
+  // width of a piece of text in pixels: measured with the real font in a browser, estimated elsewhere
+  let measureCtx = null;
+  function textWidth(s, px, family, bold) {
+    try {
+      if (measureCtx === null) {
+        const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(8, 8) : typeof document !== 'undefined' ? document.createElement('canvas') : null;
+        measureCtx = (cv && cv.getContext('2d')) || false;
+      }
+      if (measureCtx) { measureCtx.font = `${bold ? 'bold ' : ''}${px}px ${family}`; const w = measureCtx.measureText(String(s)).width; if (w > 0) return w; }
+    } catch (e) { measureCtx = false; }
+    return String(s).length * px * (bold ? 0.62 : 0.58);
+  }
+  // labels in a column (sorted by the centre y they want) are spread so none overlap, each moving as little as
+  // possible; boxes stay between lo and hi. Sets it.ly, the centre where each label goes.
+  function spread1D(items, h, lo, hi) {
+    const cl = [];
+    for (const it of items) {
+      let c = { list: [it], sum: it.y - h / 2 };
+      for (;;) {
+        c.top = Math.max(lo, Math.min(hi - c.list.length * h, c.sum / c.list.length));
+        const p = cl[cl.length - 1];
+        if (!p || p.top + p.list.length * h <= c.top + 1e-6) break;
+        cl.pop();
+        c = { list: p.list.concat(c.list), sum: p.sum + c.sum - c.list.length * p.list.length * h };
+      }
+      cl.push(c);
+    }
+    for (const c of cl) c.list.forEach((it, i) => { it.ly = c.top + i * h + h / 2; });
+  }
+
   /*
    * render(tree, opts) -> { svg, index, width, height, pathToRoot(node) }
    * opts: layout 'rect' | 'circular' | 'unrooted', phylogram (bool), width (px), fontSize, fontFamily, lineWidth,
@@ -299,7 +329,18 @@
     const collapsedColor = (n, c) => { const cs = leaves(n).map((l) => c.color(l)); return cs.every((x) => x && x === cs[0]) ? cs[0] : null; };
     // ---- clade names shown as brackets ----
     const named = allNodesVisible(tree).filter((n) => n.cladeLabel && n.children.length && !n.collapsed && n !== tree);
-    const bracketW = named.length ? Math.max(...named.map((n) => n.cladeLabel.length)) * charW + 20 : 0;
+    // a named clade inside another named clade: the inner mark sits next to the tree, the outer one a step further out
+    const namedSet = new Set(named), tierOf = new Map(), TIER = 7;
+    (function tierWalk(n) {
+      let t = -1;
+      if (!n.collapsed) for (const c of n.children) t = Math.max(t, tierWalk(c));
+      if (namedSet.has(n)) { tierOf.set(n, t + 1); return t + 1; }
+      return t;
+    })(tree);
+    const maxTier = named.length ? Math.max(...named.map((n) => tierOf.get(n))) : 0;
+    const outerTier = new Map();                 // a name goes just outside the outermost mark that covers its clade
+    (function outerWalk(n, t) { if (namedSet.has(n)) { t = Math.max(t, tierOf.get(n)); outerTier.set(n, t); } if (!n.collapsed) n.children.forEach((c) => outerWalk(c, t)); })(tree, -1);
+    const bracketW = named.length ? Math.max(...named.map((n) => textWidth(n.cladeLabel, fs, family, false))) + 20 + maxTier * TIER : 0;
     // ---- legend ----
     const blocks = [];
     if (opts.legend && opts.legend.length) blocks.push({ title: opts.legendTitle || '', items: opts.legend });
@@ -338,19 +379,76 @@
         n._a0 = n.children[0]._a0; n._a1 = n.children[n.children.length - 1]._a1;
       })(tree);
       const rootName = arc < 360 && opts.rootName ? String(opts.rootName) : '';
+      // Clade names are written horizontally just outside their arcs (rb = radius of the innermost arc).
+      // Names that would overlap slide apart along the ring (a thin line then joins each to its arc);
+      // if the ring is too crowded for that, a name moves further out.
+      // Returns [{ n, a: angle of its arc, b: box relative to the centre, anchor, tx }] (tx = x of the text anchor).
+      const cfs = fs * 1.1, ch = cfs * 1.3;
+      const placed = new Map();                // placements by ring radius (the size search asks for the same radius more than once)
+      const placeNames = (rb) => {
+        const key = Math.round(rb * 4);
+        if (placed.has(key)) return placed.get(key);
+        const L = named.map((n) => ({ n, a: (n._a0 + n._a1) / 2, w: textWidth(n.cladeLabel, cfs, family, true), r: rb + outerTier.get(n) * TIER + 10, k: (n._a1 - n._a0) }));
+        L.sort((p, q) => p.a - q.a);
+        for (const l of L) l.t = l.a;
+        const N = L.length, lo = arc < 360 ? a00 : -Infinity, hi = arc < 360 ? a00 + span : Infinity;
+        const boxOf = (l) => {
+          const c = Math.cos(l.t), s = Math.sin(l.t), px = l.r * c, py = l.r * s;
+          const fx = Math.max(0, Math.min(1, 0.5 - 2 * c)), fy = 0.5 - s / 2;   // which part of the box touches the ring
+          let x0 = px - fx * l.w, y0 = py - fy * ch;
+          // push the box out until no corner reaches back inside the ring
+          const dx = (x0 - px) * c + Math.min(0, l.w * c), dy = (y0 - py) * s + Math.min(0, ch * s), inside = dx + dy;
+          if (inside < 0) { x0 -= inside * c; y0 -= inside * s; }
+          l.fx = fx; l.x0 = x0; l.y0 = y0; l.x1 = x0 + l.w; l.y1 = y0 + ch;
+        };
+        // overlap of two names (positive in both directions = they overlap), with a little room between them
+        let ox = 0, oy = 0;
+        const hit = (p, q) => { ox = Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) + 4; oy = Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) + 1; return ox > 0 && oy > 0; };
+        const turn = (d) => (arc === 360 ? Math.atan2(Math.sin(d), Math.cos(d)) : d);
+        // a name can only collide with its neighbours along the ring; with many names only nearby ones are checked
+        const win = N > 24 ? 8 : N - 1;
+        let best = Infinity, stale = 0;
+        for (let it = 0; it < 400; it++) {
+          for (const l of L) boxOf(l);
+          let moved = 0;
+          for (let i = 0; i < N; i++) for (let d = 1; d <= win; d++) {
+            let j = i + d;
+            if (j >= N) { if (arc < 360 || win === N - 1) break; j -= N; }
+            const p = L[i], q = L[j];
+            if (!hit(p, q)) continue;
+            // how far apart along the ring: whichever is less, clearing sideways or clearing up/down
+            const tm = (p.t + q.t) / 2, need = Math.min(ox / Math.max(0.05, Math.abs(Math.sin(tm))), oy / Math.max(0.05, Math.abs(Math.cos(tm)))) / p.r;
+            const step = Math.min(0.03, need / 2 + 0.001) * (turn(q.t - p.t) >= 0 ? 1 : -1);
+            p.t -= step; q.t += step; moved++;
+          }
+          for (let k = 0; k < N; k++) {
+            L[k].t = Math.max(lo, Math.min(hi, L[k].t));
+            if (arc < 360 && k && L[k].t < L[k - 1].t) L[k].t = L[k - 1].t;     // names keep the order of their clades
+          }
+          if (!moved) break;
+          if (moved < best) { best = moved; stale = 0; } else if (++stale > 60) break;   // the ring is too full: stop sliding
+        }
+        for (const l of L) boxOf(l);
+        // still crowded: names of bigger clades keep their place; a smaller clade's name moves out a line at a time until it is free
+        const done = [];
+        for (const l of [...L].sort((p, q) => q.k - p.k)) {
+          for (let g = 0; g < N && done.some((q) => hit(l, q)); g++) { l.r += ch; boxOf(l); }
+          done.push(l);
+        }
+        for (const l of L) {
+          l.b = { x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1 };
+          l.anchor = l.fx > 0.75 ? 'end' : l.fx < 0.25 ? 'start' : 'middle';
+          l.tx = l.anchor === 'end' ? l.x1 : l.anchor === 'start' ? l.x0 : (l.x0 + l.x1) / 2;
+        }
+        placed.set(key, L);
+        return L;
+      };
       // how far the drawing reaches from the centre (left, right, top, bottom) for a radius R:
       // names, rings, clade arcs and the clade names written horizontally around them
       const reach = (R, f) => {
         const base = R + 6 + nameW(f) + 8 + ringW + (named.length ? 6 : 0);
-        let L = base + 4, Rt = base + 4, T = base + 4, B = arc < 360 ? 22 + (rootName ? fs * 1.7 : 0) + (scaleOn ? 16 : 0) : base + 4;
-        for (const n of named) {
-          const am = (n._a0 + n._a1) / 2, c = Math.cos(am), sn = Math.sin(am), w = String(n.cladeLabel).length * fs * 1.1 * 0.62;
-          const x = (base + 10) * c, y = (base + 10) * sn, anchor = c > 0.25 ? 'start' : c < -0.25 ? 'end' : 'middle';
-          const x0 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
-          const yy = y + (anchor === 'middle' ? (sn < 0 ? -fs * 0.35 : fs * 0.35) : 0);
-          L = Math.max(L, -x0 + 4); Rt = Math.max(Rt, x0 + w + 4); T = Math.max(T, -yy + fs * 0.8);
-          if (arc === 360) B = Math.max(B, yy + fs * 0.8);
-        }
+        let L = base + maxTier * TIER + 4, Rt = L, T = L, B = arc < 360 ? 22 + (rootName ? fs * 1.7 : 0) + (scaleOn ? 16 : 0) : L;
+        for (const l of placeNames(base)) { L = Math.max(L, -l.b.x0 + 4); Rt = Math.max(Rt, l.b.x1 + 4); T = Math.max(T, -l.b.y0 + 4); B = Math.max(B, l.b.y1 + 4); }
         return { L, R: Rt, T, B };
       };
       const target = opts.width || 900, legendRoom = legendW ? legendW + 10 : 0;
@@ -437,13 +535,22 @@
         rr += w + 3;
       }
       // clade names: a coloured arc outside everything, with the name written horizontally
+      const rArc = (n) => rr + 6 + tierOf.get(n) * TIER;
       for (const n of named) {
-        const rb = rr + 6, a0 = n._a0 - step * 0.4, a1 = n._a1 + step * 0.4;
+        const rb = rArc(n), a0 = n._a0 - step * 0.4, a1 = n._a1 + step * 0.4;
         const [x0, y0] = P(rb, a0), [x1, y1] = P(rb, a1);
         out.push(`<path d="M${PT(x0)} ${PT(y0)}A${PT(rb)} ${PT(rb)} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${PT(x1)} ${PT(y1)}" stroke="${nodeColor.get(n) || th.ink}" stroke-width="${wedge ? 5 : 3}" stroke-linecap="round" fill="none" class="brk"/>`);
-        const am = (n._a0 + n._a1) / 2, c = Math.cos(am), sn = Math.sin(am), [lx, ly] = P(rb + 10, am);
-        const anchor = c > 0.25 ? 'start' : c < -0.25 ? 'end' : 'middle';
-        out.push(`<text x="${PT(lx)}" y="${PT(ly + (anchor === 'middle' ? (sn < 0 ? -fs * 0.35 : fs * 0.35) : 0))}" font-size="${PT(fs * 1.1)}" font-weight="600" fill="${th.ink}" dominant-baseline="central" text-anchor="${anchor}" class="brkl">${esc(n.cladeLabel)}</text>`);
+      }
+      for (const l of placeNames(rr + 6)) {
+        const { b } = l, [ax, ay] = P(rArc(l.n) + 3.5, l.a), [ex, ey] = P(rr + 6 + outerTier.get(l.n) * TIER + 9, l.a);
+        // a name that had to move away from its arc gets a thin line back to it: straight out of the arc, then to the name
+        const qx = Math.max(cx + b.x0, Math.min(cx + b.x1, ex)), qy = Math.max(cy + b.y0 + 2, Math.min(cy + b.y1 - 2, ey));
+        const gap = Math.hypot(qx - ex, qy - ey);
+        if (Math.abs(l.t - l.a) * l.r > 3 || gap > 8) {
+          const k = gap > 3 ? 1 - 2.5 / gap : 0;
+          out.push(`<path d="M${PT(ax)} ${PT(ay)}L${PT(ex)} ${PT(ey)}${k ? `L${PT(ex + (qx - ex) * k)} ${PT(ey + (qy - ey) * k)}` : ''}" stroke="${th.muted}" stroke-width="0.8" fill="none" stroke-linejoin="round" class="brkline"/>`);
+        }
+        out.push(`<text x="${PT(cx + l.tx)}" y="${PT(cy + (b.y0 + b.y1) / 2)}" font-size="${PT(cfs)}" font-weight="600" fill="${th.ink}" dominant-baseline="central" text-anchor="${l.anchor}" class="brkl">${esc(l.n.cladeLabel)}</text>`);
       }
       if (arc < 360) {
         out.push(`<circle cx="${PT(cx)}" cy="${PT(cy)}" r="${PT(Math.max(3, lw * 2.2))}" fill="${th.ink}" class="rootdot"/>`);
@@ -676,11 +783,14 @@
         cxp += c.w + 6;
       }
       // clade names as brackets
+      // (nested names get their own bracket column; names that would overlap are spread up and down)
       const bx = colsX0 + (colsW ? colsW + 4 : 0);
-      for (const n of named) {
-        const y0 = n._t0 - rowH / 2 + 3, y1 = n._t1 + rowH / 2 - 3;
-        out.push(`<path d="M${PT(bx)} ${PT(y0)}V${PT(y1)}" stroke="${nodeColor.get(n) || th.ink}" stroke-width="2.5" stroke-linecap="round" class="brk"/>`,
-          `<text x="${PT(bx + 8)}" y="${PT((y0 + y1) / 2)}" font-size="${fs}" fill="${th.ink}" dominant-baseline="central" class="brkl">${esc(n.cladeLabel)}</text>`);
+      const marks = named.map((n) => { const y0 = n._t0 - rowH / 2 + 3, y1 = n._t1 + rowH / 2 - 3; return { n, y0, y1, y: (y0 + y1) / 2, x: bx + tierOf.get(n) * TIER, nx: bx + outerTier.get(n) * TIER + 8 }; }).sort((p, q) => p.y - q.y);
+      spread1D(marks, fs * 1.3, padT, H - 2);
+      for (const m of marks) {
+        out.push(`<path d="M${PT(m.x)} ${PT(m.y0)}V${PT(m.y1)}" stroke="${nodeColor.get(m.n) || th.ink}" stroke-width="2.5" stroke-linecap="round" class="brk"/>`);
+        if (Math.abs(m.ly - m.y) > 1 || m.x < m.nx - 8) out.push(`<path d="M${PT(m.x + 2.5)} ${PT(m.y)}L${PT(m.nx - 3)} ${PT(m.ly)}" stroke="${th.muted}" stroke-width="0.8" fill="none" class="brkline"/>`);
+        out.push(`<text x="${PT(m.nx)}" y="${PT(m.ly)}" font-size="${fs}" fill="${th.ink}" dominant-baseline="central" class="brkl">${esc(m.n.cladeLabel)}</text>`);
       }
       if (scaleOn) scaleBar(out, padL, H - 16, plotW / maxDepth, fs, th);
       if (blocks.length) drawLegendBlocks(out, W - legendW, padT + fs * 0.4, blocks, fs, th, sMin, sMid, fmtNum);

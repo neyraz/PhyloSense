@@ -24,6 +24,7 @@ Folders keep their structure when you drag them in Edge or Chrome. If Windows hi
 2. Under **Build and deployment → Source**, choose **Deploy from a branch**.
 3. Choose the branch **main** and the folder **/ (root)**, then click **Save**.
 4. After a minute or two the app is live at `https://<your-user-name>.github.io/PhyloSense/` (the Pages settings show the address). If your user name is not `neyraz`, change the address near the top of `README.md` and in `CITATION.cff`.
+5. If the address shows **404 File not found**, check the folder in step 3: it must be **/ (root)**, because `index.html` is at the top of the repository. With **/docs** GitHub publishes only the guide folder, which has no `index.html`. Change it, click **Save**, and reload after the next green tick in the **Actions** tab.
 
 ## 4. Add the preview picture
 

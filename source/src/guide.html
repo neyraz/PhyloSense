@@ -330,13 +330,49 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 <li><strong>Style</strong>: <em>Publication</em> (black on white, coloured bands), <em>Presentation</em> (thicker, coloured branches) or <em>Dark</em>.</li>
 <li><strong>Clade shading</strong> (in <em>Colours and groups</em>): <em>Bands</em> shade a coloured clade from its node to the names; <em>Wedges</em> shade it from the root outwards.</li>
 <li><strong>Names</strong>: untick to hide the names and show small dots instead (hover a dot to see the name).</li>
-<li><strong>Palette</strong>: <em>Colour-blind safe</em> (based on the Okabe–Ito colours, the default) or <em>Vibrant</em>. Clade colours made from groups follow the palette.</li>
+<li><strong>Palette</strong> (in <em>Colours and groups</em>): 24 colour sets for groups, in three kinds; see <em>Colour palettes</em> below. Clade colours made from groups follow the palette.</li>
 <li><strong>Elegant look</strong> applies a half circle, curved branches, coloured wedges, a cladogram and no names in one click; <strong>Classic look</strong> goes back to a rectangular tree with branch lengths and names.</li>
 <li><strong>Italic species</strong>, <strong>Line up names</strong> and <strong>Text</strong> size do what they say.</li>
+</ul>
+<h3 id="g-colour-palettes">Colour palettes</h3>
+<p><strong>Palette</strong> (in <em>Colours and groups</em>) sets the colours of groups, taxonomy, colour strips and protein domains. The strip under the menu shows the colours in the order the groups get them (the order in which the groups first appear in your table). Groups beyond the last colour are grey and listed as "other". Colours you picked yourself for a clade or a name stay as they are.</p>
+<div class="gtable"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Palettes (number of colours)</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Colour-blind safe</td>
+<td>Okabe–Ito (the default, 12), Tol Bright (6), Tol Muted (9), Tol Light (8, pale), Viridis and Cividis (ordered)</td>
+<td>Papers and posters: readers with colour-vision deficiency can still tell the groups apart</td>
+</tr>
+<tr>
+<td>Journal styles</td>
+<td>Nature style (NPG, 10), Science style (AAAS, 9), NEJM style (8), Lancet style (7), JAMA style (7), JCO style (10), BMJ (9), Frontiers (10)</td>
+<td>Matching the look of figures in these journals</td>
+</tr>
+<tr>
+<td>Charts and slides</td>
+<td>Tableau 10 (the default of matplotlib and D3, 10), Tableau 20 (19), ColorBrewer Set1 (9), Set2 (7), Dark2 (8) and Paired (12), Office 2023 and later (6), Office 2013–2022 (6), Observable 10, Vibrant (10)</td>
+<td>Matching charts made in Python, R, Excel or PowerPoint</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Okabe–Ito</strong>: the first six colours are from Okabe and Ito's colour-universal design, the next six from Paul Tol's <em>Muted</em> set. The <em>Tol</em> sets are Paul Tol's colour-blind safe sets.</li>
+<li><strong>Viridis</strong> and <strong>Cividis</strong> go from dark to light and are spread evenly over however many groups there are (up to 12). They suit groups with a natural order, such as years or sites along a gradient. The palest yellow end is left out so that coloured names stay readable.</li>
+<li><strong>Journal styles</strong> are the colour sets collected in the ggsci package for R (Nan Xiao), inspired by figures in these journals; the journals do not require them.</li>
+<li><strong>Left out on purpose</strong>: greys that look like the "other" grey, and near-black, which looks like the branches and disappears on a dark background.</li>
+<li><strong>Tip</strong>: with many groups, choose a palette with enough colours (Okabe–Ito, Paired or Tableau 20), or colour by a higher rank (for example family instead of genus). Pale sets (<em>Tol Light</em>, <em>Set2</em>) work well as clade shading but make coloured names harder to read.</li>
 </ul>
 <h3 id="g-clades">Clades</h3>
 <ul>
 <li><strong>Colour clades by group</strong> colours every largest clade whose sequences all belong to one group and names the biggest clade of each group. If all sequences share a higher group (for example the domain <em>Bacteria</em>), that name is written under the root of the half circle.</li>
+<li><strong>Clade names are kept apart.</strong> In the circular and half-circle layouts the names are written outside their coloured arcs. When small neighbouring clades leave too little room, their names move apart along the ring and a thin line joins each name to its arc; if the ring is very crowded, a name moves one line further out. In the rectangular layout, names that would touch are spread up and down. A named clade inside another named clade gets its own arc or bracket, one step further out.</li>
 <li><strong>Click a node</strong> to colour a clade, name it, collapse it into a triangle, swap its branches or root the tree there. Click the root to <em>Name the root</em>. Click a name to colour that name.</li>
 <li><strong>Remove clade colours</strong> clears all clade colours and names. <strong>Undo</strong> reverses any tree edit.</li>
 </ul>

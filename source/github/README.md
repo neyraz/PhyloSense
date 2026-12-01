@@ -23,7 +23,7 @@ MAFFT alignment · FastTree and IQ-TREE trees · publication figures · nothing 
 - **Align** with MAFFT 7.525 (Auto, L-INS-i, G-INS-i, E-INS-i, FFT-NS-i, FFT-NS-2), including codon-aware alignment of protein-coding DNA. Trim gappy columns; see conservation, a sequence logo and motifs.
 - **Build trees** with Neighbor-Joining (seconds), FastTree 2.2 (approximate maximum likelihood) or IQ-TREE 3.1.4 (ModelFinder, ultrafast bootstrap, SH-aLRT), with live progress; run several IQ-TREE searches side by side on several processor cores and keep the best. Or **open a Newick or Nexus tree** made elsewhere.
 - **Colour by taxonomy**: one click looks up the lineage (domain to species) of every sequence at UniProt or NCBI.
-- **Visualise**: rectangular, circular, half-circle and unrooted layouts; curved branches; clade wedges and bands; support dots; group rings, bars and heatmaps; an alignment window and **Pfam domain diagrams** beside the tree; **ancestral residues** at a motif on every inner node.
+- **Visualise**: rectangular, circular, half-circle and unrooted layouts; curved branches; clade wedges and bands; 24 colour palettes (colour-blind safe, journal styles, chart and slide colours); clade names kept apart; support dots; group rings, bars and heatmaps; an alignment window and **Pfam domain diagrams** beside the tree; **ancestral residues** at a motif on every inner node.
 - **Export** publication figures (SVG, PDF, PNG at 300 or 600 dpi, journal column widths), Newick files, and a methods text with program versions.
 - **Work on several sessions at once**, each in its own tab; an alignment, tree or BLAST search keeps running while you work in another session.
 - **Keep your work**: save a session as a small `.phylosense` file, or as a **double-click `.html` file** that opens PhyloSense with your session on any computer, without installing anything. Recent sessions are also kept automatically in the browser and listed on the Home screen.
@@ -74,6 +74,6 @@ PhyloSense is free software under the GNU General Public License, version 2 or (
 - **FastTree 2.2.0** by M. N. Price, P. S. Dehal and A. P. Arkin (GNU GPL),
 - **IQ-TREE 3.1.4** by the IQ-TREE development team (GNU GPL).
 
-Their licences are shown under *About & licences* in the app. The logo lettering is set in Inter (SIL Open Font License). Group colours start from the Okabe–Ito colour-blind-safe palette.
+Their licences are shown under *About & licences* in the app. The logo lettering is set in Inter (SIL Open Font License). Group colours start from the Okabe–Ito colour-blind-safe palette; the other palettes come from Paul Tol, ColorBrewer, Tableau and matplotlib, the ggsci package for R (Nan Xiao) and the Office themes.
 
 Made by Neeraj Kumar.

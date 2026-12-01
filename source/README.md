@@ -1,4 +1,4 @@
-# PhyloSense 2.2 (source) — Align. Analyze. Visualize.
+# PhyloSense 2.3 (source) — Align. Analyze. Visualize.
 
 PhyloSense builds phylogenetic trees from protein, DNA or protein-coding DNA
 sequences. Alignment, trimming, tree building and drawing all run inside the
@@ -10,6 +10,15 @@ search with to EMBL-EBI; *Protein domains* sends only checksums of the proteins 
 Earlier versions were called Cladex. What changed is in `CHANGELOG.md` of the
 GitHub kit; how to use every option is in `docs/GUIDE.md` (also built into the app
 as the **Guide** button).
+
+## New in 2.3
+
+- **Clade names no longer overlap**: in circular and half-circle trees they move
+  apart along the ring (with a thin line back to their arc), in rectangular trees
+  up and down; nested names get their own arc or bracket.
+- **24 colour palettes** in *Colours and groups*: colour-blind safe (Okabe–Ito,
+  Paul Tol's sets, Viridis, Cividis), journal styles (from the ggsci R package)
+  and chart and slide colours (Tableau, ColorBrewer, Office, Observable).
 
 ## New in 2.2
 

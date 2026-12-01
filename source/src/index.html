@@ -332,6 +332,9 @@
   .sbody > button, .sbody0 > button, .sbody > .link { justify-self: start; }
   .fld { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; align-items: center; }
   .fld1 { display: grid; gap: 4px; }
+  .palstrip { display: flex; height: 10px; border-radius: 3px; overflow: hidden; }
+  .palstrip i { flex: 1; }
+  .palstrip i + i { margin-left: 2px; }
   .fld > .k, .fld1 > .k { font-size: 12.5px; color: var(--muted); line-height: 1.25; }
   .side select, .side input[type=text], .side input[type=number], .side input[type=search], .side input[type=email] { width: 100%; min-width: 0; }
   .side input[type=range] { width: 100%; margin: 0; }
@@ -725,7 +728,6 @@
         <details class="sect" data-sect="look"><summary title="Look"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg><span>Look</span></summary><div class="sbody">
           <div class="btnrow"><button class="small" id="vElegant" title="Half circle, curved branches, coloured clade wedges and no names"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>Elegant look</button><button class="small" id="vClassic" title="Back to the standard rectangular publication look">Classic look</button></div>
           <div class="fld1"><span class="k">Style</span><span class="seg" id="segStyle"><button data-v="publication" class="on">Publication</button><button data-v="presentation">Presentation</button><button data-v="dark">Dark</button></span></div>
-          <div class="fld"><span class="k">Palette</span><select id="vPalette"><option value="cb">Colour-blind safe</option><option value="vivid">Vibrant</option></select></div>
           <div class="fld"><span class="k">Text size</span><input type="range" id="vFont" min="8" max="22" value="12"></div>
           <label class="chk" title="Hide the names for a cleaner overview; hover a dot to see its name"><input type="checkbox" id="vNames" checked> Names</label>
           <label class="chk"><input type="checkbox" id="vItalic" checked> Italic species</label>
@@ -742,6 +744,7 @@
         <details class="sect" data-sect="colours"><summary title="Colours and groups"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><span>Colours and groups</span></summary><div class="sbody">
           <div class="btnrow"><button class="small" id="vTax" title="Look up the organism and its lineage (domain to species) for every sequence at UniProt or NCBI"><svg class="ic" aria-hidden="true"><use href="#i-tax"/></svg>Get taxonomy</button><button class="small" id="vMeta">Load groups table…</button></div>
           <input type="file" id="metaFile" accept=".csv,.tsv,.txt" hidden>
+          <div class="fld1" title="Colours for groups, taxonomy and domains; the colours of hand-picked clades stay as they are"><span class="k">Palette</span><select id="vPalette"></select><div class="palstrip" id="palStrip" aria-hidden="true"></div></div>
           <div class="fld" id="metaColWrap" hidden><span class="k">Colour by</span><select id="metaCol"></select></div>
           <label class="chk" id="metaNamesWrap" hidden><input type="checkbox" id="vNameColors" checked> Colour names</label>
           <button class="small" id="vCladeGroups" hidden title="Colour every clade whose sequences all share a group, and name the largest one of each group">Colour clades by group</button>

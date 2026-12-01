@@ -33,14 +33,55 @@
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return h.toString(36) + ':' + s.length;
   }
-  // Group colours: the first seven (Okabe & Ito) stay distinguishable with colour-vision deficiency;
-  // five more for larger sets; anything beyond that is grey ("other").
-  // group colours: Okabe–Ito first (safe for colour-blind readers); "Vibrant" is brighter but has fewer colours
-  const PALETTES = {
-    cb: ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9', '#D55E00', '#882255', '#44AA99', '#999933', '#332288', '#AA4499', '#DDCC77'],
-    vivid: ['#0077BB', '#EE7733', '#009988', '#EE3377', '#33BBEE', '#CC3311', '#AA3377', '#77AA22', '#BB8800', '#5566CC'],
-  };
-  let PALETTE = PALETTES.cb;
+  // Group colour palettes. Groups get the colours in this order; groups beyond the last colour are grey ("other").
+  // Colours are copied from their sources: Okabe & Ito; Paul Tol's tol-colors 2.2; ColorBrewer and Tableau as in
+  // matplotlib 3.11; the journal-inspired sets as collected in the ggsci R package (Nan Xiao); the Office theme
+  // files; viridis and cividis from matplotlib. Left out on purpose: greys that look like the "other" grey
+  // (Tol's greys, Set2 #B3B3B3, Lancet #ADB6B6, Tableau 20 #C7C7C7) and near-black (AAAS and Lancet #1B1919),
+  // which looks like the branches and disappears on the dark background.
+  // A palette with `ramp` is ordered (dark to light): it is spread evenly over however many groups there are.
+  const PALETTE_LIST = [
+    { id: 'cb', name: 'Okabe–Ito (default)', group: 'Colour-blind safe', colors: ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#56B4E9', '#D55E00', '#882255', '#44AA99', '#999933', '#332288', '#AA4499', '#DDCC77'] },
+    { id: 'tolBright', name: 'Tol Bright', group: 'Colour-blind safe', colors: ['#4477AA', '#EE6677', '#228833', '#CCBB44', '#66CCEE', '#AA3377'] },
+    { id: 'tolMuted', name: 'Tol Muted', group: 'Colour-blind safe', colors: ['#CC6677', '#332288', '#DDCC77', '#117733', '#88CCEE', '#882255', '#44AA99', '#999933', '#AA4499'] },
+    { id: 'tolLight', name: 'Tol Light (pale, for shading)', group: 'Colour-blind safe', colors: ['#77AADD', '#EE8866', '#EEDD88', '#FFAABB', '#99DDFF', '#44BB99', '#BBCC33', '#AAAA00'] },
+    { id: 'viridis', name: 'Viridis (ordered)', group: 'Colour-blind safe', ramp: ['#440154', '#471365', '#482475', '#463480', '#414487', '#3B528B', '#355F8D', '#2F6C8E', '#2A788E', '#25848E', '#21918C', '#1E9C89', '#22A884', '#2FB47C', '#44BF70', '#5EC962', '#7AD151', '#9BD93C', '#BDDF26', '#DFE318', '#FDE725'] },
+    { id: 'cividis', name: 'Cividis (ordered)', group: 'Colour-blind safe', ramp: ['#00224E', '#002B62', '#083370', '#243C6E', '#35456C', '#434E6C', '#4F576C', '#5B606E', '#666970', '#727274', '#7D7C78', '#888578', '#948E77', '#A19975', '#AEA371', '#BCAE6C', '#C8B866', '#D6C35D', '#E5CF52', '#F3DB42', '#FEE838'] },
+    { id: 'npg', name: 'Nature style (NPG)', group: 'Journal styles', colors: ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F', '#8491B4', '#91D1C2', '#DC0000', '#7E6148', '#B09C85'] },
+    { id: 'aaas', name: 'Science style (AAAS)', group: 'Journal styles', colors: ['#3B4992', '#EE0000', '#008B45', '#631879', '#008280', '#BB0021', '#5F559B', '#A20056', '#808180'] },
+    { id: 'nejm', name: 'NEJM style', group: 'Journal styles', colors: ['#BC3C29', '#0072B5', '#E18727', '#20854E', '#7876B1', '#6F99AD', '#FFDC91', '#EE4C97'] },
+    { id: 'lancet', name: 'Lancet style', group: 'Journal styles', colors: ['#00468B', '#ED0000', '#42B540', '#0099B4', '#925E9F', '#FDAF91', '#AD002A'] },
+    { id: 'jama', name: 'JAMA style', group: 'Journal styles', colors: ['#374E55', '#DF8F44', '#00A1D5', '#B24745', '#79AF97', '#6A6599', '#80796B'] },
+    { id: 'jco', name: 'JCO style', group: 'Journal styles', colors: ['#0073C2', '#EFC000', '#868686', '#CD534C', '#7AA6DC', '#003C67', '#8F7700', '#3B3B3B', '#A73030', '#4A6990'] },
+    { id: 'bmj', name: 'BMJ', group: 'Journal styles', colors: ['#2A6EBB', '#F0AB00', '#C50084', '#7D5CC6', '#E37222', '#69BE28', '#00B2A9', '#CD202C', '#747678'] },
+    { id: 'frontiers', name: 'Frontiers', group: 'Journal styles', colors: ['#D51317', '#F39200', '#EFD500', '#95C11F', '#007B3D', '#31B7BC', '#0094CD', '#164194', '#6F286A', '#706F6F'] },
+    { id: 'tab10', name: 'Tableau 10 (matplotlib, D3)', group: 'Charts and slides', colors: ['#1F77B4', '#FF7F0E', '#2CA02C', '#D62728', '#9467BD', '#8C564B', '#E377C2', '#7F7F7F', '#BCBD22', '#17BECF'] },
+    { id: 'tab20', name: 'Tableau 20 (dark and light pairs)', group: 'Charts and slides', colors: ['#1F77B4', '#AEC7E8', '#FF7F0E', '#FFBB78', '#2CA02C', '#98DF8A', '#D62728', '#FF9896', '#9467BD', '#C5B0D5', '#8C564B', '#C49C94', '#E377C2', '#F7B6D2', '#7F7F7F', '#BCBD22', '#DBDB8D', '#17BECF', '#9EDAE5'] },
+    { id: 'set1', name: 'ColorBrewer Set1', group: 'Charts and slides', colors: ['#E41A1C', '#377EB8', '#4DAF4A', '#984EA3', '#FF7F00', '#FFFF33', '#A65628', '#F781BF', '#999999'] },
+    { id: 'set2', name: 'ColorBrewer Set2 (soft)', group: 'Charts and slides', colors: ['#66C2A5', '#FC8D62', '#8DA0CB', '#E78AC3', '#A6D854', '#FFD92F', '#E5C494'] },
+    { id: 'dark2', name: 'ColorBrewer Dark2', group: 'Charts and slides', colors: ['#1B9E77', '#D95F02', '#7570B3', '#E7298A', '#66A61E', '#E6AB02', '#A6761D', '#666666'] },
+    { id: 'paired', name: 'ColorBrewer Paired', group: 'Charts and slides', colors: ['#A6CEE3', '#1F78B4', '#B2DF8A', '#33A02C', '#FB9A99', '#E31A1C', '#FDBF6F', '#FF7F00', '#CAB2D6', '#6A3D9A', '#FFFF99', '#B15928'] },
+    { id: 'office', name: 'Office (2023 and later)', group: 'Charts and slides', colors: ['#156082', '#E97132', '#196B24', '#0F9ED5', '#A02B93', '#4EA72E'] },
+    { id: 'office13', name: 'Office 2013–2022', group: 'Charts and slides', colors: ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'] },
+    { id: 'observable', name: 'Observable 10', group: 'Charts and slides', colors: ['#4269D0', '#EFB118', '#FF725C', '#6CC5B0', '#3CA951', '#FF8AB7', '#A463F2', '#97BBF5', '#9C6B4E', '#9498A0'] },
+    { id: 'vivid', name: 'Vibrant', group: 'Charts and slides', colors: ['#0077BB', '#EE7733', '#009988', '#EE3377', '#33BBEE', '#CC3311', '#AA3377', '#77AA22', '#BB8800', '#5566CC'] },
+  ];
+  const PALETTES = Object.fromEntries(PALETTE_LIST.map((p) => [p.id, p]));
+  const RAMP_END = 0.9;                // ordered palettes stop before the palest yellow, so coloured names stay readable
+  function rampColor(stops, t) {       // colour at t (0–1) along a list of stops
+    const x = Math.max(0, Math.min(1, t)) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), f = x - i;
+    const a = stops[i].match(/\w\w/g).map((h) => parseInt(h, 16)), b = stops[i + 1].match(/\w\w/g).map((h) => parseInt(h, 16));
+    return toHex(a.map((v, k) => Math.round(v + (b[k] - v) * f))).toUpperCase();
+  }
+  const MAX_GROUP_COLOURS = 12;
+  // colours for k groups with the chosen palette (fewer than k when the palette runs out)
+  function groupColors(k) {
+    const p = PALETTES[curPaletteId] || PALETTES.cb;
+    if (!p.ramp) return p.colors.slice(0, k);
+    const n = Math.min(k, MAX_GROUP_COLOURS);
+    return Array.from({ length: n }, (_, i) => rampColor(p.ramp, n > 1 ? (i / (n - 1)) * RAMP_END : 0));
+  }
+  let curPaletteId = 'cb', PALETTE = PALETTES.cb.colors;  // PALETTE: the colours offered when colouring by hand
   const OTHER = '#BBBBBB';
   const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const hex6 = (c) => (/^#[0-9a-f]{3}$/i.test(c) ? '#' + [...c.slice(1)].map((x) => x + x).join('') : /^#[0-9a-f]{6}$/i.test(c) ? c : '#ffffff');
@@ -794,9 +835,9 @@
     const by = P.domains.bySeq || {}, count = new Map(), names = new Map();
     for (const d of Object.values(by)) for (const m of new Map(d.doms.map((x) => [x.id, x])).values()) { count.set(m.id, (count.get(m.id) || 0) + 1); names.set(m.id, m.name); }
     const order = [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
-    const color = new Map(order.map((id, i) => [id, i < PALETTE.length ? PALETTE[i] : OTHER]));
-    const legend = order.slice(0, PALETTE.length).map((id) => ({ label: names.get(id) && names.get(id) !== id ? `${names.get(id)} (${id})` : id, color: color.get(id) }));
-    if (order.length > PALETTE.length) legend.push({ label: `other domains (${order.length - PALETTE.length})`, color: OTHER });
+    const cs = groupColors(order.length), color = new Map(order.map((id, i) => [id, cs[i] || OTHER]));
+    const legend = order.slice(0, cs.length).map((id) => ({ label: names.get(id) && names.get(id) !== id ? `${names.get(id)} (${id})` : id, color: color.get(id) }));
+    if (order.length > cs.length) legend.push({ label: `other domains (${order.length - cs.length})`, color: OTHER });
     const maxLen = Math.max(1, ...Object.values(by).map((d) => d.len));
     return { type: 'domains', title: 'Protein domains (Pfam)', width: Math.round(V().font * 22), maxLen, dom: (leaf) => by[leaf.name] || null, color: (id) => color.get(id) || OTHER, legend };
   }
@@ -1611,7 +1652,7 @@
     const on = (id, val) => document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('on', b.dataset.v === val));
     on('segLayout', v.layout); on('segBranch', v.phylo ? 'phylo' : 'clado'); on('segStyle', v.style); on('segSupport', v.support);
     on('segCurve', v.curved ? 'curved' : 'straight'); on('segFill', v.cladeFill || 'band');
-    $('vNames').checked = v.names !== false; $('vPalette').value = v.palette || 'cb';
+    $('vNames').checked = v.names !== false; $('vPalette').value = PALETTES[v.palette] ? v.palette : 'cb';
     $('vSupMin').value = v.supMin; $('vSupMid').value = v.supMid; $('vFont').value = v.font;
     $('vItalic').checked = v.italic; $('vAlign').checked = v.align; $('vNameColors').checked = v.nameColors;
     $('vContract').value = v.contract; $('vContractVal').textContent = v.contract ? String(v.contract) : 'off';
@@ -1678,6 +1719,14 @@
   segClick('segCurve', (x) => { V().curved = x === 'curved'; });
   segClick('segFill', (x) => { V().cladeFill = x; });
   $('vNames').onchange = () => { V().names = $('vNames').checked; markDirty(); renderTree({ animate: 'slide' }); };
+  // the palette menu, grouped, from PALETTE_LIST; the strip under it shows the colours
+  $('vPalette').innerHTML = [...new Set(PALETTE_LIST.map((p) => p.group))].map((g) => `<optgroup label="${esc(g)}">` +
+    PALETTE_LIST.filter((p) => p.group === g).map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('') + '</optgroup>').join('');
+  function showPaletteStrip() {
+    const p = PALETTES[curPaletteId], cs = p.ramp ? groupColors(MAX_GROUP_COLOURS) : p.colors;
+    $('palStrip').innerHTML = cs.map((c) => `<i style="background:${c}"></i>`).join('');
+    $('palStrip').title = p.ramp ? 'Ordered: spread from dark to light over your groups' : `${cs.length} colours; more groups than that are grey`;
+  }
   $('vPalette').onchange = () => { V().palette = $('vPalette').value; usePalette(); markDirty(); renderSeqs(); renderTree({ keepScroll: true }); if (P.alignment && !$('tab-aln').hidden) drawDetail(); };
   // one click to the look of the example figures: half circle, curved branches, clade wedges, no names
   $('vElegant').onclick = () => {
@@ -1938,7 +1987,7 @@
       p.style.strokeDasharray = L + ' ' + L;
       p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 420, delay: (+p.dataset.d || 0) * 650, easing: 'ease-out', fill: 'backwards' });
     }
-    for (const el of svg.querySelectorAll('text, circle.sup, .band, .cell, .lead, .brk, .brkl, .hit2'))
+    for (const el of svg.querySelectorAll('text, circle.sup, .band, .cell, .lead, .brk, .brkl, .brkline, .hit2'))
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, delay: 600, fill: 'backwards' });
   }
   function labelPositions() {
@@ -2178,7 +2227,8 @@
   // value -> colour for one table column, in the order the values first appear in the table
   function valueColors(col) {
     const vals = [...new Set(P.meta.rows.filter((r) => r[0]).map((r) => r[col]).filter((v) => v != null && v !== ''))];
-    return new Map(vals.map((v, i) => [v, i < PALETTE.length ? PALETTE[i] : OTHER]));
+    const cs = groupColors(vals.length);
+    return new Map(vals.map((v, i) => [v, cs[i] || OTHER]));
   }
   const metaCache = { key: null, seq: new Map() };
   function groupOfSeq(s) {                     // { value, color } of a sequence for the chosen column, or null
@@ -2204,8 +2254,10 @@
   }
   // switch palette: group colours, and clade colours that came from groups, follow the new palette
   function usePalette() {
-    PALETTE = PALETTES[V().palette] || PALETTES.cb;
+    curPaletteId = PALETTES[V().palette] ? V().palette : 'cb';
+    PALETTE = PALETTES[curPaletteId].ramp ? groupColors(8) : PALETTES[curPaletteId].colors;
     metaCache.key = null;
+    showPaletteStrip();
     if (!P.meta) return;
     for (const run of P.runs) for (const n of TreeKit.allNodes(run.tree)) if (n.grp) { const c = valueColors(n.grp.col).get(n.grp.value); if (c) n.color = c; }
   }
@@ -2757,10 +2809,10 @@
       const g = (l) => DEMO_GROUPS[(l.name.split('_')[1] || '')] ?? 4;
       const pure = new Map();
       (function w(n) { if (!n.children.length) { pure.set(n, g(n)); return; } n.children.forEach(w); const v = n.children.map((c) => pure.get(c)); pure.set(n, v.every((x) => x === v[0]) ? v[0] : null); })(t);
-      (function m(n, inside) { const v = pure.get(n); if (v != null && !inside && n.children.length && n !== t) n.color = PALETTE[v]; n.children.forEach((c) => m(c, inside || (v != null && n !== t))); })(t, false);
+      (function m(n, inside) { const v = pure.get(n); if (v != null && !inside && n.children.length && n !== t) n.color = PALETTE[v] || OTHER; n.children.forEach((c) => m(c, inside || (v != null && n !== t))); })(t, false);
       const r = TreeKit.render(t, { layout: 'half', phylogram: false, curved: true, cladeFill: 'wedge', names: false, width: 560, fontSize: 13, lineWidth: 1.6,
         support: 'off', interactive: false, showLegend: false, background: false, style: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'publication',
-        columns: [{ type: 'strip', title: '', color: (l) => PALETTE[g(l)] }] });
+        columns: [{ type: 'strip', title: '', color: (l) => PALETTE[g(l)] || OTHER }] });
       $('homeArt').innerHTML = r.svg;
     } catch (e) { $('homeArt').innerHTML = ''; }
   }

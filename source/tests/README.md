@@ -25,6 +25,8 @@ Chrome (Python + Playwright) or test the tree code directly (Node.js):
 | `v21d.py` | 2.1 on the web version (same local server as `pwatest.py`): file handlers in the manifest, install card, dark mode |
 | `v22a.py` | 2.2: several sessions in tabs, an alignment and a FastTree build that carry on while another session is shown, closing tabs, saving as `.phylosense` and as a double-click `.html` file, opening both (also by opening the `.html` file directly), recent sessions |
 | `v22b.py` | 2.2: a BLAST search that finishes in the background (EMBL-EBI and UniProt replies simulated), and a quick job (adding hits) that keeps the session shown until it ends |
+| `v22c.py` | 2.2: an IQ-TREE build that carries on in a hidden session, Stop belonging to the session that started it, closing a session while it runs |
+| `v23.py` | 2.3: clade names never overlap (half circle, circle, rectangular, nested names) on a tree made by `node make_v23_data.js`; every palette in the menu colours the clades and shows its strip (`python v23.py dark` for the dark theme) |
 
 They contain folder paths of the build computer and use reference results made
 there with the normal programs, so they need adjusting before they run elsewhere.
