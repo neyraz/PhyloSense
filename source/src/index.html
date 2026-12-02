@@ -212,6 +212,45 @@
   .menu button { display: block; width: 100%; text-align: left; border: none; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
   .menu .sw { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px 6px; }
   .menu .sw i { width: 18px; height: 18px; border-radius: 4px; cursor: pointer; border: 1px solid rgba(0,0,0,.1); }
+  /* ---- 2.5: tool dialogs, filters, marks, results ---- */
+  dialog.tooldlg { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; width: min(1120px, 95vw); background: var(--card); color: var(--ink); }
+  dialog.tooldlg.narrow { width: min(660px, 95vw); }
+  dialog.tooldlg::backdrop { background: rgba(0,0,0,.35); }
+  dialog.tooldlg .dh { margin: 0; font-size: 16px; }
+  dialog.tooldlg > .row { margin-top: 10px; }
+  #mpDlg .figform { max-height: calc(100vh - 124px); overflow: auto; padding-right: 2px; }
+  #mpDlg .mpact { position: sticky; bottom: 0; background: var(--card); padding-top: 6px; display: grid; gap: 8px; }
+  .mppair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .idopts { gap: 14px; margin-top: 8px; } .idopts label { display: flex; gap: 6px; align-items: center; }
+  .idprev { margin-top: 8px; max-height: 66vh; }
+  .ndform { margin-top: 6px; }
+  .ndres { margin-top: 10px; max-height: 46vh; overflow: auto; }
+  .ndres table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .ndres td, .ndres th { padding: 4px 6px; border-bottom: 1px solid var(--rowline); text-align: left; vertical-align: top; }
+  .ndres td.num { text-align: right; white-space: nowrap; }
+  .frules { display: grid; gap: 6px; }
+  .frule { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto; gap: 4px; padding: 6px; border: 1px solid var(--rowline); border-radius: 8px; background: var(--soft); }
+  .frule .fv { grid-column: 1 / 3; min-width: 0; }
+  .frule .fx { grid-row: 1; grid-column: 3; }
+  .frule.inactive { opacity: .7; }
+  #fltCount b { font-weight: 600; }
+  .msets { display: grid; gap: 6px; }
+  .mset { display: grid; grid-template-columns: 50px 30px minmax(0, 1fr) auto auto; gap: 4px; align-items: center; }
+  .mset select { padding: 4px 2px 4px 6px; font-size: 15px; }
+  .mset input[type=color] { width: 30px; height: 28px; padding: 1px 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  .mset .mcount { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); margin-top: -2px; }
+  .mset label.chk { font-weight: 700; font-size: 12.5px; }
+  .mglyph { font-size: 12px; margin-right: 4px; line-height: 1; }
+  .menu .mk { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px 6px; }
+  .menu .mk button { width: auto; min-width: 30px; text-align: center; padding: 2px 6px; font-size: 15px; border: 1px solid var(--line); }
+  .menu .mk button.on { background: var(--soft); box-shadow: inset 0 0 0 1px var(--accent); }
+  .ziplist { display: grid; gap: 10px; margin-top: 10px; max-height: 58vh; overflow: auto; }
+  .ziplist fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px 10px; margin: 0; display: grid; gap: 4px; }
+  .ziplist legend { font-size: 12.5px; font-weight: 600; padding: 0 4px; }
+  .ziplist label { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+  .ziplist label.off { color: var(--off); }
+  .ziplist .zsub { font-size: 11.5px; color: var(--muted); }
+  .jp-notify { margin: 8px 2px 0; font-size: 12.5px; color: var(--muted); }
   /* ---- the running-jobs notice ---- */
   .jobpanel { position: fixed; z-index: 45; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto;
     background: var(--card); color: var(--ink); border: 2px solid var(--accent); border-radius: 18px; padding: 20px 22px 16px;
@@ -459,6 +498,10 @@
   <symbol id="i-blast" viewBox="0 0 24 24"><path d="M3 7h12M3 12h18M3 17h9"/><circle cx="18" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
   <symbol id="i-tax" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="12" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.2V12M5 16.8V12h14v4.8M12 12v4.8"/></symbol>
   <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14.5 10l-2 2 2 2"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3.5 5h17l-6.5 7.5V19l-4 1.5v-8z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><path d="M3 5h4v4M3 19h4v-4M3 12h4M7 9v6M21 5h-4v4M21 19h-4v-4M21 12h-4M17 9v6"/><path d="M9.5 7.5c2.5 0 2.5 9 5 9M9.5 16.5c2.5 0 2.5-9 5-9" stroke-dasharray="1.5 1.8"/></symbol>
+  <symbol id="i-zip" viewBox="0 0 24 24"><path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M10 4v2h2v2h-2v2h2v2h-2v3h2"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></symbol>
   <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8.2 8.4L20 17M8.2 15.6L20 7"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
@@ -483,6 +526,7 @@
     <div class="grow"></div>
     <button class="small" id="btnOpen" title="Open a session file in a new tab (Ctrl+O)"><svg class="ic " aria-hidden="true"><use href="#i-open"/></svg>Open…</button>
     <span class="seg savegrp"><button class="small" id="btnSave" title="Save this session (Ctrl+S)"><svg class="ic " aria-hidden="true"><use href="#i-save"/></svg>Save</button><button class="small" id="btnSaveAs" title="Save a copy, as a session file or as a file that opens with a double-click (Ctrl+Shift+S)">Save as…</button></span>
+    <button class="small" id="btnResults" title="Download your results in one .zip file: sequences, BLAST results, tables, alignment, trees, figures and a methods report"><svg class="ic" aria-hidden="true"><use href="#i-zip"/></svg>Results</button>
     <input type="file" id="openFile" accept=".phylosense,.json,.html,.htm" hidden>
     <input type="file" id="treeFile" accept=".nwk,.newick,.tree,.tre,.treefile,.nex,.nexus,.txt" hidden>
     <div class="grow"></div>
@@ -614,10 +658,20 @@
         <button id="seqMeta" title="A table (CSV or tab-separated) with sequence names in the first column and groups (for example class or organism group) in the others">Load groups table…</button>
         <div class="fld" id="seqMetaWrap" hidden><span class="k">Colour by</span><select id="seqMetaCol"></select></div>
       </div></details>
+      <details class="sect" data-sect="filter"><summary title="Filter sequences"><svg class="ic" aria-hidden="true"><use href="#i-filter"/></svg><span>Filter sequences</span></summary><div class="sbody">
+        <div class="small muted">Find sequences by taxonomy, organism, length, source or text, then keep them or leave them out. <button class="link help" data-guide="g-filtering-sequences">How</button></div>
+        <div id="fltRules" class="frules"></div>
+        <div class="btnrow nowrap"><button class="small" id="fltAdd"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Add a rule</button><select id="fltMode" title="How rules combine"><option value="all">all rules must match</option><option value="any">any rule may match</option></select></div>
+        <div class="small" id="fltCount"></div>
+        <label class="chk"><input type="checkbox" id="fltShow"> Show only matching rows</label>
+        <div class="btnrow"><button class="small" id="fltOnly" title="Select the matching sequences and leave all others out">Keep only these</button><button class="small" id="fltOut" title="Leave the matching sequences out of the alignment and tree (they stay in the list)">Leave these out</button></div>
+        <div class="btnrow"><button class="small" id="fltIn" title="Select the matching sequences again">Select these</button><button class="small" id="fltMark" title="Mark the matching sequences with a symbol in the tree">Mark these…</button><button class="small" id="fltDel" title="Delete the matching sequences from the list">Remove these</button></div>
+      </div></details>
       <details class="sect" data-sect="clean"><summary title="Select and clean up"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Select and clean up</span></summary><div class="sbody">
         <div class="btnrow"><button class="small" id="btnAll">Select all</button><button class="small" id="btnNone">Select none</button></div>
         <div class="btnrow"><button class="small" id="btnDropOff">Remove unselected</button><button class="small" id="btnDedup">Remove duplicates</button></div>
-        <div class="btnrow"><button class="small" id="btnClear">Remove all</button></div>
+        <div class="btnrow"><button class="small" id="btnNearDup" title="Find groups of very similar sequences (for example at 95% identity) and keep one of each">Remove near-duplicates…</button><button class="small" id="btnClear">Remove all</button></div>
+        <button class="small" id="seqUndo" disabled>Undo the last change</button>
       </div></details>
     </div>
   </aside>
@@ -693,6 +747,7 @@
         </div></details>
         <details class="sect" data-sect="download"><summary title="Download"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Download</span></summary><div class="sbody">
           <div class="btnrow" id="alnDownloads"></div>
+          <button class="small" id="alnIdent" title="Pairwise identity of every pair of sequences, as a coloured table (CSV, SVG or PNG)"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Identity table…</button>
         </div></details>
       </div>
     </div>
@@ -786,7 +841,18 @@
           <label class="chk" id="metaNamesWrap" hidden><input type="checkbox" id="vNameColors" checked> Colour names</label>
           <button class="small" id="vCladeGroups" hidden title="Colour every clade whose sequences all share a group, and name the largest one of each group">Colour clades by group</button>
           <div class="fld1" title="How coloured clades are shaded"><span class="k">Clade shading</span><span class="seg" id="segFill"><button data-v="band" class="on">Bands</button><button data-v="wedge" title="Shade from the root out to the names">Wedges</button></span></div>
+          <div class="btnrow" id="vCollapseRow" hidden><button class="small" id="vCollapseGroups" title="Fold every clade whose sequences all share a group into a triangle with the group's name and the number of sequences">Collapse clades by group</button><button class="small" id="vExpandAll" title="Unfold all collapsed clades">Expand all</button></div>
           <div class="btnrow"><button class="small" id="vCladeClear" title="Remove all clade colours and clade names from this tree">Remove clade colours</button><button class="small" id="vMetaClear" hidden>Clear colours</button></div>
+        </div></details>
+        <details class="sect" data-sect="marks"><summary title="Marked sequences"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span>Marked sequences</span></summary><div class="sbody">
+          <div class="small muted">A symbol at the tip, and bold names if you like, for sequences that matter: your strains, type strains, the query. Click a name or a clade in the tree to mark it, or use <i>Filter sequences</i> on the Sequences page.</div>
+          <div id="markSets" class="msets"></div>
+          <button class="small" id="markNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>New mark</button>
+        </div></details>
+        <details class="sect" data-sect="compare"><summary title="Compare and tables"><svg class="ic" aria-hidden="true"><use href="#i-compare"/></svg><span>Compare and tables</span></summary><div class="sbody">
+          <button class="small" id="vCompare" title="Two trees face to face, with lines joining the same sequences or organisms, and the Robinson–Foulds distance"><svg class="ic" aria-hidden="true"><use href="#i-compare"/></svg>Compare two trees…</button>
+          <button class="small" id="vIdent" title="Pairwise identity of the aligned sequences, in the order of this tree"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Identity table…</button>
+          <div class="small muted">Trees can come from any open session; open a tree file in a session to compare with a tree made elsewhere.</div>
         </div></details>
         <details class="sect" data-sect="data" id="colsPop"><summary title="Data beside the tree"><svg class="ic" aria-hidden="true"><use href="#i-cols"/></svg><span>Data beside the tree</span></summary><div class="sbody">
           <button class="small" id="vDomains" title="Look up Pfam protein domains for every sequence and draw them beside the tree"><svg class="ic" aria-hidden="true"><use href="#i-dom"/></svg>Protein domains</button>
@@ -810,7 +876,10 @@
         </div></details>
         <details class="sect" data-sect="export" open><summary title="Export and styles"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Export and styles</span></summary><div class="sbody">
           <button class="primary" id="exFigure"><svg class="ic " aria-hidden="true"><use href="#i-image"/></svg>Figure for a paper…</button>
+          <button class="small" id="exPanels" title="Two to four trees, tables or comparisons on one page, with panel letters A, B, C"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Multi-panel figure…</button>
           <div class="btnrow"><button class="small" id="exSVG">SVG</button><button class="small" id="exPNG">PNG</button><button class="small" id="exNewick">Newick</button><button class="small" id="exPDF">Print / PDF</button></div>
+          <div class="btnrow"><button class="small" id="exNexus" title="NEXUS tree for FigTree, with the colours of names and clades">FigTree (NEXUS)</button><button class="small" id="exItol" title="The tree and annotation files for iTOL (colours, groups, marks, names), in one .zip">iTOL files</button></div>
+          <div class="btnrow"><button class="small" id="exReport" title="A PDF with every step, setting, program version and reference, and the tree"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Methods report (PDF)</button><button class="small" id="exResults" title="Everything in one .zip file"><svg class="ic" aria-hidden="true"><use href="#i-zip"/></svg>Results (.zip)…</button></div>
           <div class="fld1"><span class="k">Saved styles</span><div class="btnrow nowrap"><select id="styleSel" title="Apply a saved style"><option value="">Choose a saved style…</option></select><button class="small iconly" id="styleDel" title="Delete the selected saved style">✕</button></div></div>
           <button class="small" id="styleSave" title="Save the current look under a name">Save this look as a style…</button>
         </div></details>
@@ -884,6 +953,78 @@
   </div>
 </dialog>
 
+<dialog id="ndDlg" class="tooldlg narrow" aria-label="Near-duplicate sequences">
+  <div class="row between"><h2 class="dh">Near-duplicate sequences</h2><button class="small" id="ndClose">Close</button></div>
+  <p class="small muted">Sequences at least this identical (identical letters over the length of the shorter one, as in CD-HIT) form a group; one sequence of each group is kept. Marked sequences and your BLAST query are always kept.</p>
+  <div class="figform ndform">
+    <label>Identity at least <select id="ndIdent"></select></label>
+    <label>Keep in each group <select id="ndKeep"><option value="longest">the longest sequence</option><option value="order">the first one in the list</option></select></label>
+    <label class="inline"><input type="checkbox" id="ndOnlySel" checked> Only the selected sequences</label>
+    <div class="row"><button class="primary" id="ndRun">Find near-duplicates</button><span class="small muted" id="ndStatus"></span></div>
+  </div>
+  <div id="ndResult" class="ndres"></div>
+  <div class="row" id="ndActions" hidden><button class="primary" id="ndOut">Leave them out</button><button id="ndDel">Remove them</button><span class="small muted">You can undo either on the Sequences page.</span></div>
+</dialog>
+
+<dialog id="idDlg" class="tooldlg" aria-label="Identity table">
+  <div class="row between"><h2 class="dh">Identity table</h2><button class="small" id="idClose">Close</button></div>
+  <div class="row small idopts"><label>Order <select id="idOrder"><option value="tree">as in the tree shown</option><option value="aln">as in the alignment</option></select></label>
+    <label>Colours from <select id="idLo"><option value="auto">the lowest value</option><option value="0">0%</option><option value="50">50%</option><option value="70">70%</option></select></label>
+    <label class="inline"><input type="checkbox" id="idNums"> Numbers in the cells</label></div>
+  <div class="small muted" id="idInfo"></div>
+  <div class="figprev idprev" id="idPrev"></div>
+  <div class="row"><button class="primary" id="idCsv"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Table (CSV)</button><button id="idSvg">SVG</button><button id="idPng">PNG 300 dpi</button><span class="small muted">Identity = identical positions ÷ positions where both sequences have a residue.</span></div>
+</dialog>
+
+<dialog id="tgDlg" class="tooldlg" aria-label="Compare two trees">
+  <div class="row between"><h2 class="dh">Compare two trees</h2><button class="small" id="tgClose">Close</button></div>
+  <div class="figgrid">
+    <div class="figform">
+      <label>Left tree <select id="tgLeft"></select></label>
+      <label>Right tree <select id="tgRight"></select></label>
+      <label>Join <select id="tgMatch"><option value="name">the same sequences (names)</option><option value="org">the same organisms</option></select></label>
+      <label class="inline"><input type="checkbox" id="tgUntangle" checked> Turn branches to reduce crossing lines</label>
+      <label class="inline"><input type="checkbox" id="tgPhylo"> Branch lengths</label>
+      <label class="inline"><input type="checkbox" id="tgNames" checked> Names</label>
+      <label class="inline" id="tgColorWrap"><input type="checkbox" id="tgColor" checked> Colour the lines by group</label>
+      <div class="small" id="tgInfo"></div>
+      <div class="row"><button class="primary" id="tgSVG"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>SVG</button><button id="tgPNG">PNG 300 dpi</button></div>
+      <p class="small muted" style="margin:0">The Robinson–Foulds distance counts the groupings (splits) found in only one of the two trees, using the sequences found once in both; 0 means the same branching order. <button class="link help" data-guide="g-comparing-two-trees">More</button></p>
+    </div>
+    <div class="figprev" id="tgPrev"></div>
+  </div>
+</dialog>
+
+<dialog id="mpDlg" class="tooldlg" aria-label="Multi-panel figure">
+  <div class="row between"><h2 class="dh">Multi-panel figure</h2><button class="small" id="mpClose">Close</button></div>
+  <div class="figgrid">
+    <div class="figform">
+      <label>Panel A <select class="mpPanel" data-i="0"></select></label>
+      <label>Panel B <select class="mpPanel" data-i="1"></select></label>
+      <label>Panel C <select class="mpPanel" data-i="2"></select></label>
+      <label>Panel D <select class="mpPanel" data-i="3"></select></label>
+      <label>Arrangement <select id="mpArr"><option value="row">Side by side</option><option value="col">One above the other</option><option value="grid">Two by two</option></select></label>
+      <label>Width <select id="mpWidth"><option value="85">One journal column (85 mm)</option><option value="120">1.5 columns (120 mm)</option><option value="175" selected>Two columns (175 mm)</option><option value="250">Poster or slide (250 mm)</option></select></label>
+      <div class="mppair"><label>Letters <select id="mpLetters"><option value="A">A, B, C</option><option value="a">a, b, c</option><option value="(a)">(a), (b), (c)</option><option value="">None</option></select></label>
+      <label>Text size (pt) <input type="number" id="mpSize" value="7" min="4" max="16" step="0.5"></label></div>
+      <label>Font <select id="mpFont"><option value="Arial, Helvetica, sans-serif">Arial</option><option value="Helvetica, Arial, sans-serif">Helvetica</option><option value="'Times New Roman', Times, serif">Times New Roman</option></select></label>
+      <label class="inline"><input type="checkbox" id="mpLegend" checked> Legends</label>
+      <div class="small muted" id="mpInfo"></div>
+      <div class="mpact"><div class="row"><button class="primary" id="mpSVG"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>SVG</button><button id="mpPDF">PDF</button></div>
+      <div class="row"><button id="mpPNG3">PNG 300 dpi</button><button id="mpPNG6">PNG 600 dpi</button></div></div>
+      <p class="small muted" style="margin:0">Each tree keeps its look from the tree view (layout, colours, marks, columns). A tree comparison appears here after you make one with <i>Compare two trees</i>.</p>
+    </div>
+    <div class="figprev" id="mpPrev"></div>
+  </div>
+</dialog>
+
+<dialog id="zipDlg" class="tooldlg narrow" aria-label="Results">
+  <div class="row between"><h2 class="dh">Results in one .zip file</h2><button class="small" id="zipClose">Close</button></div>
+  <p class="small muted">Choose what to include. Tables are CSV files that open in Excel; trees open in FigTree, iTOL, R or Python; figures follow the tree view and the <i>Figure for a paper</i> settings.</p>
+  <div id="zipList" class="ziplist"></div>
+  <div class="row"><button class="primary" id="zipGo"><svg class="ic" aria-hidden="true"><use href="#i-zip"/></svg>Download the .zip</button><span class="small muted" id="zipStatus"></span></div>
+</dialog>
+
 <dialog id="guideDlg" class="guide" aria-label="Guide">
   <div class="ghead"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><b>__APP_NAME__ guide</b><span class="small muted">__APP_TAGLINE__</span><span class="grow"></span>
     <input type="search" id="guideFind" placeholder="Find in the guide (Enter)" style="width:220px"><button class="small" id="guideClose">Close</button></div>
@@ -896,6 +1037,7 @@
   <div class="jp-head"><span class="jp-pulse" aria-hidden="true"></span><h2 id="jpTitle">Working…</h2><button class="small" id="jpMin" title="Make this notice small; it comes back when a new job starts">Hide</button></div>
   <div id="jpList"></div>
   <p class="jp-foot" id="jpFoot">You can keep working here or in another session. A spinning circle on a session's tab shows that something runs in it.</p>
+  <label class="chk jp-notify" id="jpNotifyWrap" hidden><input type="checkbox" id="jpNotify"> Tell me with a Windows notification when a long job ends while I am in another window</label>
 </section>
 <button class="jobpill" id="jobPill" hidden title="Show the running jobs"><span class="spin" aria-hidden="true"></span><span id="jpPillText"></span><b>Show</b></button>
 <div id="toast"></div>
@@ -917,6 +1059,8 @@
 <script type="text/plain" id="licences">__LICENCES__</script>
 <script>__ALNKIT__</script>
 <script>__TREEKIT__</script>
+<script>__COMPAREKIT__</script>
+<script>__FILEKIT__</script>
 <script>__APP_JS__</script>
 </body>
 </html>

@@ -118,7 +118,8 @@
     return { format: 'phylo-tree-builder-project', formatVersion: 1, app: APP.name + ' ' + APP.version,
       name: UNTITLED, seqType: 'protein', seqTypeSetByUser: false, seqs: [], nextId: 1,
       alignment: null, trim: { on: true, pct: 50 }, runs: [], nextRun: 1, currentRun: null,
-      view: defaultView(), meta: null, motifs: [], styles: [], alnView: defaultAlnView() };
+      view: defaultView(), meta: null, motifs: [], styles: [], alnView: defaultAlnView(),
+      marks: { sets: [], of: {} }, filter: { mode: 'all', rules: [], show: false }, log: [], searches: [], build: null };
   }
   function defaultView() {
     return { layout: 'rect', phylo: true, style: 'publication', support: 'dots', supMin: 95, supMid: 70, font: 12, italic: true, align: false,
@@ -323,12 +324,16 @@
     const issues = seqIssues();
     const sorted = [...lens].sort((x, y) => x - y), median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
     const maxLen = Math.max(1, ...P.seqs.map(plainLen));
+    updateFilterCount(); updateSeqUndo();
+    const only = P.filter.show && fltMatches;
+    if (only) $('seqSummary').textContent += ` · showing the ${fltMatches.size} that match the filter`;
     const rows = P.seqs.map((s, i) => {
-      const iss = issues.get(s.id), L = plainLen(s), grp = groupOfSeq(s), org = organismOf(s);
+      if (only && !fltMatches.has(s.id)) return '';
+      const iss = issues.get(s.id), L = plainLen(s), grp = groupOfSeq(s), org = organismOf(s), mk = markSetOf(s.id);
       const chip = grp ? `<span class="chip" title="${esc(P.meta.headers[P.meta.col] + ': ' + grp.value)}"><i class="dot" style="background:${grp.color}"></i>${esc(grp.value)}</span>`
         : org ? `<span class="chip"><i>${esc(org)}</i></span>` : '<span class="small muted">–</span>';
       return `<tr data-id="${s.id}" class="${s.include ? '' : 'off'}"><td><input type="checkbox" class="inc" ${s.include ? 'checked' : ''}></td>` +
-        `<td class="num muted">${i + 1}</td><td><input type="text" class="nm" value="${esc(s.name)}"></td>` +
+        `<td class="num muted">${mk ? `<span class="mglyph" style="color:${mk.color}" title="Marked: ${esc(mk.label)}">${glyphOf(mk)}</span>` : ''}${i + 1}</td><td><input type="text" class="nm" value="${esc(s.name)}"></td>` +
         `<td class="lencell"><span class="lenbar${iss.includes('short') ? ' short' : ''}"><i style="width:${(100 * L / maxLen).toFixed(1)}%"></i></span>${L}</td>` +
         `<td>${chip}</td><td>${sourceBadge(s.source)}</td><td class="desc" title="${esc(s.desc)}">${esc(s.desc || '')}</td>` +
         `<td>${iss.length ? `<span class="iss" title="${esc(iss.join('\n'))}">${icon('warn')} ${esc(iss[0])}${iss.length > 1 ? ` +${iss.length - 1}` : ''}</span>` : `<span class="okmark" title="No problems found">${icon('check')}</span>`}</td></tr>`;
@@ -361,22 +366,31 @@
   $('seqType').onchange = () => { P.seqType = $('seqType').value; P.seqTypeSetByUser = true; markDirty(); renderSeqs(); refreshAlignmentState(); fillTreeOptions(); };
   $('btnAll').onclick = () => { P.seqs.forEach((s) => (s.include = true)); markDirty(); renderSeqs(); refreshAlignmentState(); };
   $('btnNone').onclick = () => { P.seqs.forEach((s) => (s.include = false)); markDirty(); renderSeqs(); refreshAlignmentState(); };
-  $('btnDropOff').onclick = () => { P.seqs = P.seqs.filter((s) => s.include); markDirty(); renderSeqs(); refreshAlignmentState(); };
-  $('btnClear').onclick = () => { if (P.seqs.length && confirm('Remove all sequences?')) { P.seqs = []; P.seqTypeSetByUser = false; markDirty(); renderSeqs(); refreshAlignmentState(); } };
+  $('btnDropOff').onclick = () => {
+    const k = P.seqs.filter((s) => !s.include).length; if (!k) { toast('Every sequence is selected.'); return; }
+    seqSnapshot(`remove ${k} unselected`); P.seqs = P.seqs.filter((s) => s.include);
+    logStep(P, 'remove', `Removed the ${k} unselected sequence${k === 1 ? '' : 's'}`); seqsChanged();
+  };
+  $('btnClear').onclick = () => {
+    if (P.seqs.length && confirm('Remove all sequences? (You can undo this.)')) { seqSnapshot(`remove all ${P.seqs.length}`); logStep(P, 'remove', `Removed all ${P.seqs.length} sequences`); P.seqs = []; P.seqTypeSetByUser = false; seqsChanged(); }
+  };
   $('btnDedup').onclick = () => {
-    const seen = new Set(); let removed = 0;
-    P.seqs = P.seqs.filter((s) => { const k = s.seq.replace(/[-.]/g, '').toUpperCase(); if (seen.has(k)) { removed++; return false; } seen.add(k); return true; });
-    toast(removed ? `Removed ${removed} duplicate sequence(s).` : 'No duplicates found.'); markDirty(); renderSeqs(); refreshAlignmentState();
+    const seen = new Set(), keep = [];
+    for (const s of P.seqs) { const k = s.seq.replace(/[-.]/g, '').toUpperCase(); if (!seen.has(k)) { seen.add(k); keep.push(s); } }
+    const removed = P.seqs.length - keep.length;
+    if (removed) { seqSnapshot(`remove ${removed} duplicates`); P.seqs = keep; logStep(P, 'dedup', `Removed ${removed} duplicate sequence${removed === 1 ? '' : 's'} (identical letters; the first copy kept)`); }
+    toast(removed ? `Removed ${removed} duplicate sequence(s).` : 'No duplicates found.'); seqsChanged();
   };
   $('btnPaste').onclick = () => {
     const n = addRecords(parseFasta($('pasteBox').value), 'pasted');
-    if (n) { $('pasteBox').value = ''; toast(`Added ${n} sequence(s).`); } else toast('No sequences found. Use FASTA format (lines starting with ">").');
+    if (n) { $('pasteBox').value = ''; logStep(P, 'add', `Pasted ${n} sequence${n === 1 ? '' : 's'}`); toast(`Added ${n} sequence(s).`); } else toast('No sequences found. Use FASTA format (lines starting with ">").');
     refreshAlignmentState();
   };
   const addFiles = quick('reading the files', addFilesNow);
   async function addFilesNow(files) {
     let total = 0;
     for (const f of files) total += addRecords(parseFasta(await f.text()), 'file ' + f.name);
+    if (total) logStep(P, 'add', `Added ${total} sequence${total === 1 ? '' : 's'} from ${files.map((f) => f.name).join(', ')}`);
     toast(total ? `Added ${total} sequence(s) from ${files.length} file(s).` : 'No FASTA sequences found in the file(s).');
     refreshAlignmentState();
   }
@@ -399,8 +413,8 @@
     const seqs = files.filter((x) => kind(x) === 'seq');
     if (seqs.length) { if ($('tab-seqs').hidden) showTab('seqs'); addFiles(seqs); }
   });
-  $('exPbp').onclick = () => { addRecords(parseFasta(embedded('ex-pbp')), 'example'); toast('Added 34 class A penicillin-binding proteins.'); refreshAlignmentState(); };
-  $('exDna').onclick = () => { addRecords(parseFasta(embedded('ex-dna')), 'example'); toast('Added 17 vertebrate DNA sequences.'); refreshAlignmentState(); };
+  $('exPbp').onclick = () => { addRecords(parseFasta(embedded('ex-pbp')), 'example'); logStep(P, 'add', 'Added the example: 34 class A penicillin-binding proteins'); toast('Added 34 class A penicillin-binding proteins.'); refreshAlignmentState(); };
+  $('exDna').onclick = () => { addRecords(parseFasta(embedded('ex-dna')), 'example'); logStep(P, 'add', 'Added the example: 17 vertebrate DNA sequences'); toast('Added 17 vertebrate DNA sequences.'); refreshAlignmentState(); };
   $('exPbp2').onclick = () => $('exPbp').click();
   $('exDna2').onclick = () => $('exDna').click();
 
@@ -437,6 +451,7 @@
         }
       }
       st.textContent = `Fetched ${got} sequence(s).` + (missing.length ? ` Not found: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? '…' : ''}` : '');
+      if (got) logStep(P, 'fetch', `Fetched ${got} sequence${got === 1 ? '' : 's'} by accession from ${Object.keys(groups).filter((k) => groups[k].length).map((k) => (k === 'uniprot' ? 'UniProt' : k === 'protein' ? 'NCBI Protein' : 'NCBI Nucleotide')).join(' and ')}` + (missing.length ? `; not found: ${missing.join(', ')}` : ''));
       if (got) $('accBox').value = missing.join('\n');
     } catch (e) {
       st.textContent = 'Could not fetch: ' + e.message + '. Check the internet connection and the accession numbers.';
@@ -488,6 +503,9 @@
       }
       showHits(total);
       st.textContent = hits.length ? '' : 'No matches. Try fewer or different words.';
+      const found = `${total.toLocaleString()} match${total === 1 ? '' : 'es'}${hits.length < total ? `, the first ${hits.length} listed` : ''}`;
+      logStep(P, 'search', `Searched ${SOURCE_NAMES[where]} for “${q}”: ${found}`);
+      if (hits.length) keepSearch(P, { kind: 'search', name: q, date: new Date().toISOString(), text: `Search of ${SOURCE_NAMES[where]} for “${q}” (${found})`, hits: hits.slice() });
     } catch (e) {
       st.textContent = 'Search failed: ' + e.message + '. Check the internet connection and the search words.';
     } finally { $('btnSearch').disabled = false; }
@@ -529,7 +547,7 @@
     const st = $('fetchStatus'); $('hitsAdd').disabled = true;
     const have = new Set(P.seqs.map((x) => x.acc).filter(Boolean));
     const todo = chosen.filter((h) => !have.has(h.acc)), skipped = chosen.length - todo.length;
-    let got = 0;
+    let got = 0, qAdded = 0;
     try {
       for (let i = 0; i < todo.length; i += 100) {
         const batch = todo.slice(i, i + 100), db = batch[0].db;
@@ -544,8 +562,11 @@
         got += addRecords(recs, db === 'uniprot' || db === 'uniref' ? 'UniProt' : 'NCBI');
         if (db !== 'uniprot') await sleep(400);
       }
-      if (blastQueryToAdd && !$('hitsFilters').hidden && !$('hfQueryWrap').hidden && $('hfQuery').checked) { got += addRecords([{ header: blastQueryToAdd.name, seq: blastQueryToAdd.seq }], 'BLAST query'); blastQueryToAdd = null; }
+      if (blastQueryToAdd && !$('hitsFilters').hidden && !$('hfQueryWrap').hidden && $('hfQuery').checked) { qAdded = addRecords([{ header: blastQueryToAdd.name, seq: blastQueryToAdd.seq }], 'BLAST query'); got += qAdded; blastQueryToAdd = null; }
       st.textContent = `Added ${got} sequence(s).` + (skipped ? ` ${skipped} already in the project.` : '');
+      if (got) logStep(P, lastHitsInfo && lastHitsInfo.blast ? 'blastadd' : 'searchadd', lastHitsInfo && lastHitsInfo.blast
+        ? `Added ${got - qAdded} of the ${hits.length} BLAST hits${qAdded ? ' and the query' : ''} (filters: identity ≥ ${$('hfIdent').value}%, query coverage ≥ ${$('hfCover').value}%${$('hfOnePer').checked ? ', one per species' : ''}; ticks can also be changed by hand)`
+        : `Added ${got} of the ${hits.length} search results`);
       if (got) $('hitsPanel').hidden = true;
     } catch (e) {
       st.textContent = 'Could not download: ' + e.message + '.';
@@ -606,6 +627,7 @@
     const S = cur, proj = P;
     if (S.blast) return;
     const db = $('blastDb').value, job = { stop: false, t0: performance.now(), text: '', id: '' }, st = { set textContent(v) { job.text = v; ui.text(S, 'fetchStatus', v); } };
+    const bp = { db: $('blastDb').selectedOptions[0].textContent, exp: $('blastExp').value, max: $('blastMax').value, tax: $('blastTax').value.trim() };
     const body = new URLSearchParams({ email, program: 'blastp', stype: 'protein', sequence: q.seq, database: db, exp: $('blastExp').value, scores: $('blastMax').value, alignments: $('blastMax').value, title: APP.name });
     const tax = $('blastTax').value.trim().replace(/\s+/g, '');
     if (tax) { if (!/^\d+(,\d+)*$/.test(tax)) { toast('The taxon filter needs NCBI taxon ID numbers, for example 2 for Bacteria.'); return; } body.set('taxids', tax); }
@@ -636,6 +658,10 @@
       if (S === cur) { hits = found; blastQueryToAdd = add; showHits(found.length, info); }
       else S.hitsState = { hits: found, add, info: { total: found.length, blast: info }, open: found.length > 0 };
       st.textContent = found.length ? `BLAST finished in ${tick()}. Hits above the identity and coverage limits are ticked.` : 'BLAST found no hits under this E-value cut-off.';
+      const what = `BLAST (blastp, NCBI BLAST+ at EMBL-EBI) of ${q.name} (${q.seq.length} aa) against ${bp.db}, E-value ≤ ${bp.exp}, up to ${bp.max} hits${bp.tax ? ', taxa ' + bp.tax : ''}: ${found.length} hit${found.length === 1 ? '' : 's'} (job ${id})`;
+      logStep(proj, 'blast', what);
+      if (found.length) keepSearch(proj, { kind: 'blast', name: q.name, date: new Date().toISOString(), text: what, hits: found });
+      sessionChanged(S);
       jobFinished(S, `BLAST finished for “${proj.name}”: ${found.length} hits.`);
     } catch (e) {
       st.textContent = 'BLAST did not work: ' + e.message + '.';
@@ -750,6 +776,7 @@
         if (rec) found.set(s.id, rec);
       }
       if (!found.size) { toast('No taxonomy found. Sequences need a UniProt or NCBI accession, a taxon id (OX=) or an organism name in [brackets] in their description.', 7000); return; }
+      logStep(P, 'taxonomy', `Looked up the taxonomy of ${found.size} of ${seqs.length} sequences (UniProt and NCBI Taxonomy)`);
       mergeTaxonomy(found);
       const miss = seqs.length - found.size;
       toast(`Found the taxonomy of ${found.size} of ${seqs.length} sequences. Colouring by ${P.meta.headers[P.meta.col]}.` + (miss ? ` ${miss} could not be matched.` : ''), 6000);
@@ -784,7 +811,7 @@
     }
     P.meta = { headers, rows, col };
     metaCache.key = null;
-    markDirty(); fillMetaControls(); renderSeqs(); renderColumnsPanel(); renderTree({ keepScroll: true });
+    markDirty(); fillMetaControls(); renderFilters(); renderSeqs(); renderColumnsPanel(); renderTree({ keepScroll: true });
     if (P.alignment && !$('tab-aln').hidden) drawDetail();
   }
   $('seqTax').onclick = $('vTax').onclick = quick('getting the taxonomy', getTaxonomy);
@@ -822,6 +849,7 @@
         }
       }
       P.domains = { date: new Date().toISOString(), bySeq: found };
+      logStep(P, 'domains', `Looked up Pfam domains in UniParc: ${Object.keys(found).length} of ${items.length} sequences found`);
       const v = V(); v.columns = v.columns || [];
       if (!v.columns.some((c) => c.key === 'dom')) v.columns.push({ key: 'dom', type: 'domains' });
       markDirty(); renderColumnsPanel(); renderTree({ keepScroll: true });
@@ -1635,7 +1663,7 @@
   const seqOfLeaf = (leaf) => P.seqs.find((x) => x.id === leaf.name) || null;
   function viewTree(run) { return V().contract > 0 ? TreeKit.contract(run.tree, V().contract) : run.tree; }
   function treeOptions(run, forExport) {
-    const v = V(), meta = metaColouring(run);
+    const v = V(), meta = metaColouring(run), ao = asrOptions(run), mo = markOptions(run);
     const q = forExport ? '' : $('vSearch').value.trim().toLowerCase();
     return {
       layout: v.layout, phylogram: v.phylo, fontSize: v.font, style: v.style, support: v.support, supportMin: v.supMin, supportMid: v.supMid,
@@ -1645,7 +1673,8 @@
       highlight: q ? (n) => displayName(n, run).toLowerCase().includes(q) : null,
       columns: dataColumns(run),
       curved: !!v.curved, cladeFill: v.cladeFill || 'band', names: v.names !== false, rootName: run.rootName || '',
-      ...asrOptions(run),
+      ...ao, markOf: mo.markOf || null, boldOf: mo.boldOf || null,
+      extraLegend: [...(mo.legend ? [mo.legend] : []), ...(ao.extraLegend || [])],
     };
   }
   function syncViewControls() {
@@ -2036,11 +2065,21 @@
       if (isRoot) items.push(['Name the root…', () => { const v = prompt('Name shown under the root of the half-circle layout (for example Bacteria):', run.rootName || ''); if (v !== null) edit((r) => { r.rootName = v.trim() || undefined; delete r.autoRoot; }); }]);
       else items.push(['Name this clade…', () => { const v = prompt('Clade name (shown as a bracket, or on the triangle when collapsed):', node.cladeLabel || ''); if (v !== null) edit(() => { node.cladeLabel = v.trim() || undefined; delete node.autoLabel; }); }]);
     }
+    const keys = TreeKit.leaves(node).map((l) => l.name);
+    if (!isRoot) {
+      const keyset = new Set(keys), mine = P.seqs.filter((s) => keyset.has(s.id) && s.include);
+      if (!isTip) items.push(['Open this clade in a new session', () => cladeToSession(node, run)]);
+      if (mine.length) items.push([isTip ? 'Leave out of the next alignment' : `Leave these ${mine.length} out of the next alignment`, () => leaveOut(mine)]);
+      if (TreeKit.leaves(run.tree).length - keys.length >= 3) items.push([isTip ? 'Remove from this tree' : `Remove these ${keys.length} from this tree`, () => removeFromTree(node)]);
+    }
     const sw = () => `<div class="sw">${PALETTE.map((c) => `<i style="background:${c}" data-c="${c}" title="${c}"></i>`).join('')}</div>`;
     menu.innerHTML = `<div class="ttl">${esc(title)}</div>` + items.map((it, i) => `<button data-i="${i}">${esc(it[0])}</button>`).join('') +
+      `<div class="small muted" style="padding:4px 8px 0">${isTip ? 'Mark this sequence' : `Mark its ${keys.length} sequences`}</div>${markRowHTML(keys)}` +
       `<div class="small muted" style="padding:4px 8px 0">${isTip ? 'Colour this name' : 'Colour this clade (shaded band)'}</div>${sw()}` +
       `<button data-i="clear">Remove colour</button>`;
     menu.onclick = (ev) => {
+      const mk = ev.target.closest('[data-mk]');
+      if (mk) { closeMenu(); markRowClick(mk, keys); return; }
       const b = ev.target.closest('[data-i]'), c = ev.target.closest('[data-c]');
       if (c) { edit(() => { if (isTip) node.labelColor = c.dataset.c; else node.color = c.dataset.c; }); closeMenu(); }
       else if (b) { if (b.dataset.i === 'clear') edit(() => { delete node.labelColor; delete node.color; }); else items[+b.dataset.i][1](); closeMenu(); }
@@ -2199,10 +2238,11 @@
     if (!t || t.headers.length < 2) { toast('The table needs at least two columns: sequence name, then a group.'); return; }
     P.meta = { headers: t.headers, rows: t.rows, col: 1 };
     metaCache.key = null;
-    markDirty(); fillMetaControls(); renderSeqs(); renderTree();
+    markDirty(); fillMetaControls(); renderFilters(); renderSeqs(); renderTree();
     if (P.alignment && !$('tab-aln').hidden) drawDetail();
     const run = currentRun(), m = run && metaColouring(run);
     const nSeq = P.seqs.filter((s) => groupOfSeq(s)).length;
+    logStep(P, 'groups', `Loaded the groups table ${f.name} (columns ${t.headers.slice(1).join(', ')}; ${nSeq} of ${P.seqs.length} sequences matched)`);
     toast(m ? `Matched ${m.matched} of ${TreeKit.leaves(run.tree).length} sequences.` : `Matched ${nSeq} of ${P.seqs.length} sequences.`);
   }
   $('vMeta').onclick = () => $('metaFile').click();
@@ -2214,12 +2254,12 @@
       $(wrap).hidden = !m;
       if (m) { $(sel).innerHTML = m.headers.slice(1).map((h, i) => `<option value="${i + 1}">${esc(h)}</option>`).join(''); $(sel).value = m.col; }
     }
-    $('vMetaClear').hidden = !m; $('metaNamesWrap').hidden = !m; $('vCladeGroups').hidden = !m;
+    $('vMetaClear').hidden = !m; $('metaNamesWrap').hidden = !m; $('vCladeGroups').hidden = !m; $('vCollapseRow').hidden = !m;
   }
   const metaColChanged = (sel) => () => { P.meta.col = +$(sel).value; metaCache.key = null; markDirty(); fillMetaControls(); renderSeqs(); renderTree({ keepScroll: true }); if (P.alignment && !$('tab-aln').hidden) drawDetail(); };
   $('metaCol').onchange = metaColChanged('metaCol');
   $('seqMetaCol').onchange = metaColChanged('seqMetaCol');
-  $('vMetaClear').onclick = () => { P.meta = null; metaCache.key = null; markDirty(); fillMetaControls(); renderSeqs(); renderTree({ keepScroll: true }); };
+  $('vMetaClear').onclick = () => { P.meta = null; metaCache.key = null; markDirty(); fillMetaControls(); renderFilters(); renderSeqs(); renderTree({ keepScroll: true }); };
   // a table row matches a sequence by its name, the original FASTA name or description, an accession or the internal id
   function matchRow(keyRows, name, hay) {
     const nm = name.toLowerCase();
@@ -2730,7 +2770,7 @@
     const now = performance.now(), act = activeJobs().filter((j) => now - j.t0 >= JP_AFTER), keys = new Set(act.map((j) => j.key));
     for (const [k, j] of jp.shown) if (!keys.has(k)) {        // a job that was on the panel has ended: show how it ended for a while
       jp.shown.delete(k);
-      if (!j.quick) jp.done.push(Object.assign({}, j, { endAt: now }));
+      if (!j.quick) { const d = Object.assign({}, j, { endAt: now }); jp.done.push(d); notifyDone(d); }
     }
     for (const j of act) jp.shown.set(j.key, j);
     jp.done = jp.done.filter((d) => now - d.endAt < JP_DONE_FOR && sessions.includes(d.S));
@@ -2755,6 +2795,8 @@
           ${!done && j.stop ? '<button class="small" data-jp="stop">Stop</button>' : ''}</div></div></div>`).join('');
       $('jpMin').textContent = allDone ? 'Close' : 'Hide';
       $('jpFoot').hidden = allDone;
+      $('jpNotifyWrap').hidden = !canNotify() || allDone || Notification.permission === 'denied';
+      $('jpNotify').checked = canNotify() && Notification.permission === 'granted' && !!store.get(NOTIFY_KEY, false);
     }
     for (const { j, done, o } of rows) {           // the parts that change every moment
       const row = $('jpList').querySelector(`[data-key="${CSS.escape(j.key)}"]`); if (!row) continue;
@@ -2943,10 +2985,12 @@
     P.view.aln = Object.assign(defaultView().aln, oldView.aln || {});
     usePalette();
     P.motifs = P.motifs || []; P.styles = P.styles || []; P.alnView = Object.assign(defaultAlnView(), P.alnView || {});
+    P.marks = Object.assign({ sets: [], of: {} }, P.marks || {}); P.filter = Object.assign({ mode: 'all', rules: [], show: false }, P.filter || {});
+    P.log = P.log || []; P.searches = P.searches || [];
     fillStyles();
     $('projectName').value = P.name;
-    fillTreeOptions(); fillMetaControls();
-    renderSeqs(); refreshAlignmentState(); renderRuns();
+    fillTreeOptions(); fillMetaControls(); applyBuild(P.build);
+    renderSeqs(); refreshAlignmentState(); renderRuns(); renderFilters(); renderMarkSets(); updateSeqUndo();
     $('motifInfo').textContent = '';
     showTab(opts.home ? 'home' : opts.tab || (P.runs.length ? 'tree' : P.alignment ? 'aln' : 'seqs'));
   }
@@ -3024,6 +3068,1024 @@
   const setHdr = () => document.documentElement.style.setProperty('--hdr', topbar.offsetHeight + 'px');
   if (window.ResizeObserver) new ResizeObserver(setHdr).observe(topbar);
   setHdr();
+
+  // ===================== 12. steps, filters, near-duplicates, marks, comparisons, figures, reports and results =====================
+
+  // ---- the steps that made the data set (kept with the session, listed in the methods report) ----
+  function logStep(p, kind, text) {
+    p.log = p.log || [];
+    p.log.push({ t: new Date().toISOString(), kind, text });
+    if (p.log.length > 400) p.log.splice(0, p.log.length - 400);
+  }
+  function keepSearch(p, rec) { p.searches = p.searches || []; p.searches.push(rec); if (p.searches.length > 10) p.searches.shift(); }
+  const SOURCE_NAMES = { uniprot: 'UniProtKB', sprot: 'UniProtKB/Swiss-Prot (reviewed)', protein: 'NCBI Protein', nuccore: 'NCBI Nucleotide' };
+
+  // ---- undo for changes to the list of sequences (filters, near-duplicates, removing) ----
+  // Undo reverses only what the step changed: sequences it removed come back, ticks it changed go back (unless
+  // changed again since), and sequences added after the step stay. The step's line leaves the list of steps.
+  function seqSnapshot(what) {
+    const st = undoStacks.get('seqs') || [];
+    st.push({ what, before: JSON.stringify(P.seqs), logLen: (P.log || []).length }); if (st.length > 10) st.shift();
+    undoStacks.set('seqs', st); updateSeqUndo();
+  }
+  function seqStepDone() {                     // called right after a step: remember what it changed
+    const st = undoStacks.get('seqs'), top = st && st[st.length - 1];
+    if (top && !top.after) { top.after = new Map(P.seqs.map((s) => [s.id, s.include])); top.lines = (P.log || []).slice(top.logLen).map((e) => e.t + '|' + e.text); }
+  }
+  function updateSeqUndo() {
+    const st = undoStacks.get('seqs') || [];
+    $('seqUndo').disabled = !st.length;
+    $('seqUndo').textContent = st.length ? `Undo: ${st[st.length - 1].what}` : 'Undo the last change';
+  }
+  $('seqUndo').onclick = () => {
+    const st = undoStacks.get('seqs') || [], u = st.pop(); if (!u) return;
+    const before = JSON.parse(u.before), now = new Map(P.seqs.map((s) => [s.id, s])), had = new Set(before.map((s) => s.id)), after = u.after || new Map();
+    P.seqs = [...before.map((b) => {
+      const n = now.get(b.id); if (!n) return b;                   // removed by the step: back it comes
+      if (after.get(b.id) !== b.include && n.include === after.get(b.id)) n.include = b.include;
+      return n;
+    }), ...P.seqs.filter((s) => !had.has(s.id))];
+    const gone = new Set(u.lines || []); P.log = (P.log || []).filter((e) => !gone.has(e.t + '|' + e.text));
+    seqsChanged(); toast('Undone: ' + u.what);
+  };
+  function seqsChanged() { seqStepDone(); markDirty(); renderSeqs(); refreshAlignmentState(); renderMarkSets(); }
+
+  // ---- filters on the Sequences page ----
+  const FILTER_OPS = {
+    text: [['is', 'is'], ['not', 'is not'], ['has', 'contains'], ['hasnot', 'does not contain'], ['starts', 'starts with'], ['empty', 'is empty'], ['known', 'is not empty']],
+    num: [['ge', 'at least'], ['le', 'at most'], ['eq', 'exactly'], ['ne', 'not']],
+    check: [['has', 'has'], ['hasnot', 'does not have']],
+    mark: [['is', 'is'], ['not', 'is not'], ['known', 'has any mark'], ['empty', 'has no mark']],
+  };
+  const CHECKS = [['any', 'any problem'], ['identical', 'identical to another'], ['short', 'short (a fragment)'], ['unusual', 'unusual letters'], ['stop', 'a stop inside'], ['same name', 'the same name as another'], ['length not', 'length not ×3']];
+  const NO_VALUE = new Set(['empty', 'known']);
+  function sourceLabel(s) {
+    const t = String(s.source || '');
+    return t === 'UniProt' || t === 'NCBI' || t === 'BLAST query' ? t : t === 'example' ? 'Example' : t.startsWith('file') ? 'File' : 'Pasted';
+  }
+  function metaRowOfSeq(s) {                   // the groups-table row of a sequence
+    if (!P.meta) return null;
+    const key = P.meta.rows.length + '|' + P.meta.headers.join('\u0001');
+    if (metaCache.rowsKey !== key) { metaCache.rowsKey = key; metaCache.rowOf = new Map(); metaCache.keyRows = P.meta.rows.filter((r) => r[0]); }
+    const k = s.id + '|' + s.name;
+    if (!metaCache.rowOf.has(k)) metaCache.rowOf.set(k, matchRow(metaCache.keyRows, s.name, [s.name, s.desc || '', s.id].join(' ').toLowerCase()));
+    return metaCache.rowOf.get(k);
+  }
+  function organismOfSeq(s) {
+    const i = P.meta ? P.meta.headers.indexOf('Organism') : -1, row = i > 0 ? metaRowOfSeq(s) : null;
+    return (row && row[i]) || organismOf(s) || '';
+  }
+  function filterFields() {
+    const out = [];
+    if (P.meta) {
+      const hs = P.meta.headers.slice(1);
+      for (const h of [...hs.filter((x) => TAX_COLS.includes(x) && x !== 'Organism'), ...hs.filter((x) => !TAX_COLS.includes(x))]) out.push({ key: 'meta:' + h, title: h, type: 'text' });
+    }
+    out.push({ key: 'org', title: 'Organism', type: 'text' }, { key: 'name', title: 'Name', type: 'text' }, { key: 'desc', title: 'Description', type: 'text' },
+      { key: 'acc', title: 'Accession', type: 'text' }, { key: 'source', title: 'Source', type: 'text' }, { key: 'len', title: isDNA() ? 'Length (bp)' : 'Length (aa)', type: 'num' },
+      { key: 'check', title: 'Checks', type: 'check' });
+    if (P.marks.sets.length) out.push({ key: 'mark', title: 'Mark', type: 'mark' });
+    return out;
+  }
+  function fieldValue(s, key, ctx) {
+    if (key.startsWith('meta:')) { const i = P.meta ? P.meta.headers.indexOf(key.slice(5)) : -1, row = i > 0 ? metaRowOfSeq(s) : null; return row ? row[i] || '' : ''; }
+    switch (key) {
+      case 'org': return organismOfSeq(s);
+      case 'name': return s.name;
+      case 'desc': return s.desc || '';
+      case 'acc': return s.acc || '';
+      case 'source': return sourceLabel(s);
+      case 'len': return s.seq.replace(/[-.]/g, '').length;
+      case 'check': return (ctx.issues && ctx.issues.get(s.id)) || [];
+      case 'mark': { const m = markSetOf(s.id); return m ? m.label : ''; }
+      default: return '';
+    }
+  }
+  const ruleComplete = (r, fields) => fields.has(r.field) && (NO_VALUE.has(r.op) || String(r.value == null ? '' : r.value).trim() !== '');
+  function ruleResult(r, s, ctx) {
+    const f = ctx.fields.get(r.field), v = fieldValue(s, r.field, ctx), want = String(r.value == null ? '' : r.value).trim();
+    if (f.type === 'num') {
+      const x = parseFloat(want); if (!isFinite(x)) return false;
+      return r.op === 'ge' ? v >= x : r.op === 'le' ? v <= x : r.op === 'ne' ? v !== x : v === x;
+    }
+    if (f.type === 'check') {
+      const has = want === 'any' ? v.length > 0 : v.some((x) => x.startsWith(want) || (want === 'stop' && x.includes('stop')));
+      return r.op === 'hasnot' ? !has : has;
+    }
+    const a = String(v).toLowerCase(), b = want.toLowerCase();
+    switch (r.op) {
+      case 'is': return a === b;
+      case 'not': return a !== b;
+      case 'has': return a.includes(b);
+      case 'hasnot': return !a.includes(b);
+      case 'starts': return a.startsWith(b);
+      case 'empty': return !a;
+      case 'known': return !!a;
+      default: return false;
+    }
+  }
+  function filterMatches() {                    // ids of the sequences that pass the filter, or null when no rule is complete
+    const fields = new Map(filterFields().map((f) => [f.key, f])), live = (P.filter.rules || []).filter((r) => ruleComplete(r, fields));
+    if (!live.length) return null;
+    const ctx = { fields, issues: live.some((r) => r.field === 'check') ? seqIssues() : null }, out = new Set();
+    for (const s of P.seqs) {
+      const res = live.map((r) => ruleResult(r, s, ctx));
+      if (P.filter.mode === 'any' ? res.some(Boolean) : res.every(Boolean)) out.add(s.id);
+    }
+    return out;
+  }
+  function filterValues(f) {                    // values offered for a rule: those found in the sequences, the most common first
+    if (f.type === 'check' || f.type === 'num') return [];
+    const seen = new Map();
+    for (const s of P.seqs) { const v = String(fieldValue(s, f.key, {}) || ''); if (v) seen.set(v, (seen.get(v) || 0) + 1); }
+    return [...seen].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400);
+  }
+  function renderFilters() {
+    const fields = filterFields(), byKey = new Map(fields.map((f) => [f.key, f]));
+    $('fltMode').value = P.filter.mode === 'any' ? 'any' : 'all';
+    $('fltShow').checked = !!P.filter.show;
+    $('fltRules').innerHTML = P.filter.rules.map((r, i) => {
+      if (!byKey.has(r.field)) { r.field = fields[0].key; r.op = FILTER_OPS[fields[0].type][0][0]; }
+      const f = byKey.get(r.field), ops = FILTER_OPS[f.type];
+      if (!ops.some(([v]) => v === r.op)) r.op = ops[0][0];
+      const value = NO_VALUE.has(r.op) ? '' : f.type === 'check'
+        ? `<select class="fv" title="Which problem">${CHECKS.map(([v, t]) => `<option value="${esc(v)}"${v === r.value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+        : `<input class="fv" type="${f.type === 'num' ? 'number' : 'text'}" value="${esc(r.value || '')}" list="fltList${i}" placeholder="${f.type === 'num' ? 'a number' : 'type or choose'}" spellcheck="false"><datalist id="fltList${i}">${filterValues(f).map(([v, c]) => `<option value="${esc(v)}" label="${c} sequence${c === 1 ? '' : 's'}"></option>`).join('')}</datalist>`;
+      return `<div class="frule" data-i="${i}"><select class="ff" title="What to look at">${fields.map((x) => `<option value="${esc(x.key)}"${x.key === f.key ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` +
+        `<select class="fo" title="How to compare">${ops.map(([v, t]) => `<option value="${v}"${v === r.op ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` +
+        `<button class="small iconly fx" title="Remove this rule" aria-label="Remove this rule">✕</button>${value}</div>`;
+    }).join('') || `<div class="small muted">No rules yet. For example: ${P.meta && P.meta.headers.includes('Phylum') ? 'Phylum is Pseudomonadota' : 'Organism contains Myxococcus'}${P.meta ? '' : ' (Get taxonomy adds Phylum, Class, Genus and more)'}.</div>`;
+    updateFilterCount();
+  }
+  let fltMatches = null;
+  function updateFilterCount() {
+    fltMatches = P.filter.rules.length ? filterMatches() : null;
+    $('fltCount').innerHTML = !P.filter.rules.length ? '' : fltMatches == null ? '<span class="muted">Complete a rule to see which sequences match.</span>'
+      : `<b>${fltMatches.size}</b> of ${P.seqs.length} sequences match · ${P.seqs.filter((s) => fltMatches.has(s.id) && s.include).length} of them selected`;
+    for (const id of ['fltOnly', 'fltOut', 'fltIn', 'fltMark', 'fltDel']) $(id).disabled = !fltMatches || !fltMatches.size;
+  }
+  function ruleText() {                        // the filter in words (for the steps list)
+    const fields = new Map(filterFields().map((f) => [f.key, f]));
+    return P.filter.rules.filter((r) => ruleComplete(r, fields)).map((r) => {
+      const f = fields.get(r.field), op = (FILTER_OPS[f.type].find((o) => o[0] === r.op) || [, ''])[1];
+      const val = NO_VALUE.has(r.op) ? '' : f.type === 'check' ? (CHECKS.find((c) => c[0] === r.value) || [, r.value])[1] : f.type === 'num' ? r.value : `“${r.value}”`;
+      return `${f.title} ${op} ${val}`.trim();
+    }).join(P.filter.mode === 'any' ? ' or ' : ' and ');
+  }
+  $('fltAdd').onclick = () => {
+    const fields = filterFields(), f = fields.find((x) => x.title === 'Phylum') || fields.find((x) => x.title === 'Genus') || fields.find((x) => x.key === 'org');
+    P.filter.rules.push({ field: f.key, op: FILTER_OPS[f.type][0][0], value: '' });
+    markDirty(); renderFilters();
+    const last = $('fltRules').lastElementChild, v = last && last.querySelector('.fv'); if (v) v.focus();
+  };
+  function filterEdit(e) {
+    const row = e.target.closest('.frule'), r = row && P.filter.rules[+row.dataset.i]; if (!r) return;
+    const cls = e.target.classList;
+    if (cls.contains('ff')) { const f = filterFields().find((x) => x.key === e.target.value); r.field = f.key; r.op = FILTER_OPS[f.type][0][0]; r.value = f.type === 'check' ? 'any' : ''; }
+    else if (cls.contains('fo')) { r.op = e.target.value; if (filterFields().find((x) => x.key === r.field).type === 'check' && !r.value) r.value = 'any'; }
+    else if (cls.contains('fv')) r.value = e.target.value;
+    markDirty();
+    if (cls.contains('fv')) updateFilterCount(); else renderFilters();
+    if (P.filter.show) renderSeqs();
+  }
+  $('fltRules').addEventListener('change', filterEdit);
+  $('fltRules').addEventListener('input', (e) => { if (e.target.classList.contains('fv')) filterEdit(e); });
+  $('fltRules').addEventListener('click', (e) => {
+    const x = e.target.closest('.fx'); if (!x) return;
+    P.filter.rules.splice(+x.closest('.frule').dataset.i, 1); markDirty(); renderFilters(); if (P.filter.show) renderSeqs();
+  });
+  $('fltMode').onchange = () => { P.filter.mode = $('fltMode').value; markDirty(); updateFilterCount(); if (P.filter.show) renderSeqs(); };
+  $('fltShow').onchange = () => { P.filter.show = $('fltShow').checked; markDirty(); renderSeqs(); };
+  function filterAction(kind) {
+    const m = fltMatches; if (!m || !m.size) return;
+    const hit = P.seqs.filter((s) => m.has(s.id)), desc = ruleText(), k = hit.length;
+    if (kind === 'del' && !confirm(`Remove ${k} sequence${k === 1 ? '' : 's'} from the list?\n\n(${desc})\n\nYou can undo this.`)) return;
+    seqSnapshot({ only: `keep only ${k}`, out: `leave out ${k}`, in: `select ${k}`, del: `remove ${k}` }[kind]);
+    if (kind === 'only') P.seqs.forEach((s) => (s.include = m.has(s.id)));
+    else if (kind === 'out') hit.forEach((s) => (s.include = false));
+    else if (kind === 'in') hit.forEach((s) => (s.include = true));
+    else P.seqs = P.seqs.filter((s) => !m.has(s.id));
+    const n = included().length;
+    logStep(P, 'filter', `Filter (${desc}): ` + { only: `kept only the ${k} matching sequences`, out: `left out ${k} sequences`, in: `selected ${k} sequences`, del: `removed ${k} sequences` }[kind] + ` (${n} selected after this)`);
+    seqsChanged();
+    toast(`${{ only: 'Kept only', out: 'Left out', in: 'Selected', del: 'Removed' }[kind]} ${k} sequence${k === 1 ? '' : 's'}; ${n} selected now.`);
+  }
+  $('fltOnly').onclick = () => filterAction('only');
+  $('fltOut').onclick = () => filterAction('out');
+  $('fltIn').onclick = () => filterAction('in');
+  $('fltDel').onclick = () => filterAction('del');
+  $('fltMark').onclick = (e) => {
+    const m = fltMatches; if (!m || !m.size) return;
+    openMarkMenu(e.currentTarget, [...m], `Mark the ${m.size} matching sequences`, (v) => { if (v !== 'none') logStep(P, 'mark', `Marked the ${m.size} sequences that match the filter (${ruleText()})`); });
+  };
+
+  // ---- near-duplicates: groups of very similar sequences, one kept from each ----
+  let ndLast = null;
+  function ndThresholds() {
+    const opts = isDNA() ? [100, 99, 98, 97, 95, 90, 85, 80] : [100, 99, 98, 95, 90, 80, 70];
+    const old = $('ndIdent').value;
+    $('ndIdent').innerHTML = opts.map((v) => `<option value="${v}">${v}%${v === 100 ? ' (identical, or contained in a longer one)' : ''}</option>`).join('');
+    $('ndIdent').value = opts.map(String).includes(old) ? old : '95';
+  }
+  $('btnNearDup').onclick = () => {
+    if (P.seqs.length < 2) { toast('Add sequences first.'); return; }
+    ndThresholds(); $('ndResult').innerHTML = ''; $('ndActions').hidden = true; $('ndStatus').textContent = ''; ndLast = null;
+    $('ndDlg').showModal();
+  };
+  $('ndClose').onclick = () => $('ndDlg').close();
+  $('ndRun').onclick = quick('finding near-duplicates', async () => {
+    const list = $('ndOnlySel').checked ? included() : P.seqs;
+    if (list.length < 2) { $('ndStatus').textContent = 'Select at least 2 sequences.'; return; }
+    const t = +$('ndIdent').value / 100, keep = $('ndKeep').value;
+    const items = list.map((s) => ({ id: s.id, seq: P.seqType === 'protein' ? s.seq.replace(/[^A-Za-z]/g, '') : s.seq.replace(/[^A-Za-z]/g, '').toUpperCase().replace(/U/g, 'T'), first: !!markSetOf(s.id) || s.source === 'BLAST query' }));
+    $('ndRun').disabled = true; $('ndResult').innerHTML = ''; $('ndActions').hidden = true;
+    const t0 = performance.now();
+    try {
+      const r = await CompareKit.nearDuplicates(items, { identity: t, dna: isDNA(), keep, onProgress: (f) => { $('ndStatus').textContent = `Comparing… ${Math.round(f * 100)}%`; } });
+      const byId = new Map(P.seqs.map((s) => [s.id, s])), groups = r.clusters.filter((c) => c.members.length).sort((a, b) => b.members.length - a.members.length);
+      const drop = groups.flatMap((c) => c.members.map((m) => m.id));
+      ndLast = { drop, t, keep, n: list.length, groups: r.clusters.length };
+      $('ndStatus').textContent = `${fmtTime((performance.now() - t0) / 1000)}`;
+      $('ndResult').innerHTML = `<p><b>${list.length}</b> sequences form <b>${r.clusters.length}</b> group${r.clusters.length === 1 ? '' : 's'} at ${Math.round(t * 100)}% identity: <b>${drop.length}</b> near-duplicate${drop.length === 1 ? '' : 's'} can go.</p>` +
+        (groups.length ? `<table><thead><tr><th>Kept</th><th>Near-duplicates (identity)</th></tr></thead><tbody>${groups.slice(0, 300).map((c) => `<tr><td>${esc(byId.get(c.rep).name)}</td><td>${c.members.map((m) => `${esc(byId.get(m.id).name)} <span class="muted">(${(m.identity * 100).toFixed(1)}%)</span>`).join('<br>')}</td></tr>`).join('')}</tbody></table>${groups.length > 300 ? `<p class="small muted">and ${groups.length - 300} more groups</p>` : ''}` : '<p class="small muted">No two sequences are this similar.</p>');
+      $('ndActions').hidden = !drop.length;
+    } finally { $('ndRun').disabled = false; }
+  });
+  function ndApply(kind) {
+    if (!ndLast || !ndLast.drop.length) return;
+    const drop = new Set(ndLast.drop), k = drop.size;
+    seqSnapshot(`${kind === 'del' ? 'remove' : 'leave out'} ${k} near-duplicates`);
+    if (kind === 'del') P.seqs = P.seqs.filter((s) => !drop.has(s.id)); else P.seqs.forEach((s) => { if (drop.has(s.id)) s.include = false; });
+    logStep(P, 'neardup', `Near-duplicates at ${Math.round(ndLast.t * 100)}% identity (over the shorter sequence; kept ${ndLast.keep === 'order' ? 'the first' : 'the longest'} of each group, and all marked sequences): ${ndLast.n} sequences in ${ndLast.groups} groups; ${kind === 'del' ? 'removed' : 'left out'} ${k}`);
+    seqsChanged(); $('ndDlg').close();
+    toast(`${kind === 'del' ? 'Removed' : 'Left out'} ${k} near-duplicate${k === 1 ? '' : 's'}; ${included().length} sequences selected.`);
+  }
+  $('ndOut').onclick = () => ndApply('out');
+  $('ndDel').onclick = () => ndApply('del');
+
+  // ---- marked sequences: a symbol at the tip (and bold names if wanted), with their own legend ----
+  const SHAPES = [['star', '★'], ['circle', '●'], ['square', '■'], ['triangle', '▲'], ['diamond', '◆']];
+  const MARK_COLORS = ['#D55E00', '#0072B2', '#009E73', '#CC79A7', '#E69F00', '#56B4E9'];
+  const glyphOf = (m) => (SHAPES.find((x) => x[0] === m.shape) || SHAPES[1])[1];
+  function markSetOf(key) { const id = P && P.marks && P.marks.of[key]; return id ? P.marks.sets.find((m) => m.id === id) || null : null; }
+  function newMarkSet(label) {
+    const used = new Set(P.marks.sets.map((m) => m.shape)), i = P.marks.sets.length;
+    const m = { id: 'm' + Date.now().toString(36) + i, shape: (SHAPES.find(([s]) => !used.has(s)) || SHAPES[i % SHAPES.length])[0],
+      color: MARK_COLORS[i % MARK_COLORS.length], label: label || (i ? 'Marked ' + (i + 1) : 'Marked'), bold: i === 0 };
+    P.marks.sets.push(m);
+    return m;
+  }
+  function applyMark(keys, setId) {            // setId: a mark, or null to take marks away
+    for (const k of keys) { if (setId) P.marks.of[k] = setId; else delete P.marks.of[k]; }
+    markDirty(); renderMarkSets(); renderSeqs(); renderTree({ keepScroll: true });
+  }
+  function markRowHTML(keys) {
+    const now = new Set(keys.map((k) => P.marks.of[k]).filter(Boolean));
+    return `<div class="mk">${P.marks.sets.map((m) => `<button data-mk="${m.id}" class="${now.size === 1 && now.has(m.id) && keys.every((k) => P.marks.of[k] === m.id) ? 'on' : ''}" title="${esc(m.label)}" style="color:${m.color}">${glyphOf(m)}</button>`).join('')}` +
+      `<button data-mk="new" title="A new kind of mark">+</button>${now.size ? '<button data-mk="none" title="Remove the mark">✕</button>' : ''}</div>`;
+  }
+  function markRowClick(btn, keys, onDone) {
+    const v = btn.dataset.mk;
+    if (v === 'none') applyMark(keys, null);
+    else if (v === 'new') {
+      const label = prompt('Name of the new mark (shown in the legend), for example “This study” or “Type strain”:', P.marks.sets.length ? '' : 'This study');
+      if (label === null) return;
+      applyMark(keys, newMarkSet(label.trim()).id); renderFilters();
+    } else applyMark(keys, keys.every((k) => P.marks.of[k] === v) ? null : v);
+    if (onDone) onDone(v);
+  }
+  function openMarkMenu(anchor, keys, title, onDone) {
+    menu.innerHTML = `<div class="ttl">${esc(title)}</div>${markRowHTML(keys)}<div class="small muted" style="padding:0 8px 4px;max-width:300px">${P.marks.sets.length ? 'Click a symbol to mark them; + makes a new kind of mark.' : 'Click + to make a mark, for example “This study”.'}</div>`;
+    menu.onclick = (ev) => { const b = ev.target.closest('[data-mk]'); if (!b) return; closeMenu(); markRowClick(b, keys, onDone); };
+    menu.hidden = false;
+    const r = anchor.getBoundingClientRect(), mw = menu.offsetWidth;
+    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - mw - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - menu.offsetHeight - 8)) + 'px';
+  }
+  function renderMarkSets() {
+    const count = new Map();
+    for (const v of Object.values(P.marks.of)) count.set(v, (count.get(v) || 0) + 1);
+    $('markSets').innerHTML = P.marks.sets.map((m) => {
+      const c = count.get(m.id) || 0;
+      return `<div class="mset" data-id="${m.id}"><select class="msh" title="Symbol" aria-label="Symbol">${SHAPES.map(([v, g]) => `<option value="${v}"${v === m.shape ? ' selected' : ''}>${g}</option>`).join('')}</select>` +
+        `<input type="color" class="mcol" value="${hex6(m.color)}" title="Colour" aria-label="Colour"><input type="text" class="mlab" value="${esc(m.label)}" title="Name in the legend" aria-label="Name in the legend">` +
+        `<label class="chk" title="Bold names for these sequences"><input type="checkbox" class="mbold"${m.bold ? ' checked' : ''}>B</label><button class="small iconly mdel" title="Delete this mark" aria-label="Delete this mark">✕</button>` +
+        `<span class="mcount">${c} sequence${c === 1 ? '' : 's'}</span></div>`;
+    }).join('') || '<div class="small muted">No marks yet.</div>';
+  }
+  $('markSets').addEventListener('change', (e) => {
+    const row = e.target.closest('.mset'), m = row && P.marks.sets.find((x) => x.id === row.dataset.id); if (!m) return;
+    const cls = e.target.classList;
+    if (cls.contains('msh')) m.shape = e.target.value;
+    else if (cls.contains('mcol')) m.color = e.target.value;
+    else if (cls.contains('mlab')) m.label = e.target.value.trim() || 'Marked';
+    else if (cls.contains('mbold')) m.bold = e.target.checked;
+    markDirty(); renderSeqs(); renderTree({ keepScroll: true });
+  });
+  $('markSets').addEventListener('click', (e) => {
+    const b = e.target.closest('.mdel'); if (!b) return;
+    const id = b.closest('.mset').dataset.id;
+    P.marks.sets = P.marks.sets.filter((m) => m.id !== id);
+    for (const k of Object.keys(P.marks.of)) if (P.marks.of[k] === id) delete P.marks.of[k];
+    markDirty(); renderMarkSets(); renderFilters(); renderSeqs(); renderTree({ keepScroll: true });
+  });
+  $('markNew').onclick = () => {
+    const label = prompt('Name of the new mark (shown in the legend), for example “This study” or “Type strain”:', P.marks.sets.length ? '' : 'This study');
+    if (label === null) return;
+    newMarkSet(label.trim()); markDirty(); renderMarkSets(); renderFilters();
+    toast('Now click a name or a clade in the tree and choose the new symbol.', 4000);
+  };
+  function markOptions(run) {                  // what the tree drawing needs for marks
+    if (!P.marks.sets.length) return {};
+    const used = new Set(TreeKit.leaves(run.tree).map((l) => P.marks.of[l.name]).filter(Boolean)), live = P.marks.sets.filter((m) => used.has(m.id));
+    if (!live.length) return {};
+    return { markOf: (l) => { const m = markSetOf(l.name); return m ? { shape: m.shape, color: m.color } : null; },
+      boldOf: (l) => { const m = markSetOf(l.name); return !!(m && m.bold); },
+      legend: { title: '', items: live.map((m) => ({ label: m.label || 'Marked', shape: m.shape, color: m.color, bold: m.bold })) } };
+  }
+
+  // ---- clades: collapse by group, open in a new session, leave out, remove from the tree ----
+  function collapseCladesByGroup() {
+    const run = currentRun(); if (!run || !P.meta) return;
+    const col = P.meta.col, rows = metaRows(run), colors = valueColors(col);
+    const valOf = (leaf) => { const r = rows.get(leaf.name); return r && r[col] ? r[col] : null; };
+    let made = 0;
+    edit((r) => {
+      const pure = new Map();
+      (function walk(n) {
+        if (!n.children.length) { pure.set(n, valOf(n)); return; }
+        n.children.forEach(walk);
+        const vs = n.children.map((c) => pure.get(c));
+        pure.set(n, vs.every((v) => v && v === vs[0]) ? vs[0] : null);
+      })(r.tree);
+      (function mark(n) {
+        const v = pure.get(n);
+        if (v && n.children.length && n !== r.tree) {
+          n.collapsed = true; n.color = colors.get(v) || OTHER; n.grp = { col, value: v };
+          if (!n.cladeLabel || n.autoLabel) { n.cladeLabel = v; n.autoLabel = true; }
+          made++; return;
+        }
+        n.children.forEach(mark);
+      })(r.tree);
+    });
+    toast(made ? `Collapsed ${made} clade${made === 1 ? '' : 's'} by ${P.meta.headers[col]}. Click a triangle to open it again.` : `No clade has two or more sequences from the same ${P.meta.headers[col]}.`, 4500);
+  }
+  $('vCollapseGroups').onclick = collapseCladesByGroup;
+  $('vExpandAll').onclick = () => {
+    const run = currentRun(); if (!run) return;
+    if (!TreeKit.allNodes(run.tree).some((n) => n.collapsed)) { toast('No clade is collapsed.'); return; }
+    edit((r) => { for (const n of TreeKit.allNodes(r.tree)) delete n.collapsed; });
+  };
+  const projectSignature = (p) => hashString(p.seqType + '|' + p.seqs.filter((s) => s.include).map((s) => s.id + '=' + s.seq).join('|'));
+  async function cladeToSession(node, run) {
+    const ids = TreeKit.leaves(node).map((l) => l.name), idSet = new Set(ids), copy = (x) => JSON.parse(JSON.stringify(x));
+    const p = newProject();
+    p.name = `${node.cladeLabel || 'Clade of ' + ids.length} (from ${P.name})`;
+    Object.assign(p, { seqType: P.seqType, seqTypeSetByUser: P.seqTypeSetByUser, nextId: P.nextId, trim: copy(P.trim), motifs: copy(P.motifs || []), styles: copy(P.styles || []),
+      alnView: Object.assign(copy(P.alnView), { start: 0 }), view: copy(P.view), meta: P.meta ? copy(P.meta) : null, build: P.build ? copy(P.build) : null });
+    p.seqs = copy(P.seqs.filter((s) => idSet.has(s.id)));
+    p.marks = { sets: copy(P.marks.sets), of: Object.fromEntries(Object.entries(P.marks.of).filter(([k]) => idSet.has(k))) };
+    if (P.domains) p.domains = { date: P.domains.date, bySeq: Object.fromEntries(Object.entries(P.domains.bySeq || {}).filter(([k]) => idSet.has(k))) };
+    const a = P.alignment;
+    if (a && p.seqs.length === ids.length && ids.every((id) => a.ids.includes(id))) {
+      const idx = a.ids.map((id, i) => (idSet.has(id) ? i : -1)).filter((i) => i >= 0), rows = idx.map((i) => a.rows[i]), L = rows[0].length, keep = [];
+      const used = (c) => rows.some((r) => r[c] !== '-' && r[c] !== '.');
+      if (a.codon) { for (let c = 0; c + 3 <= L; c += 3) if (used(c) || used(c + 1) || used(c + 2)) keep.push(c, c + 1, c + 2); }
+      else for (let c = 0; c < L; c++) if (used(c)) keep.push(c);
+      p.seqs.forEach((s) => (s.include = true));
+      p.alignment = Object.assign(copy(a), { ids: idx.map((i) => a.ids[i]), rows: rows.map((r) => keep.map((c) => r[c]).join('')), date: new Date().toISOString(),
+        method: a.method + ` (the ${ids.length} sequences of a clade, from “${P.name}”)` });
+      p.alignment.sig = projectSignature(p);
+    }
+    const sub = TreeKit.clone(node); sub.len = 0; delete sub.collapsed;
+    const label = (node.cladeLabel || 'Clade') + ' from ' + run.label;
+    p.runs = [{ id: 'r1', method: 'clade', imported: true, file: `“${P.name}”, tree ${P.runs.indexOf(run) + 1}`, created: new Date().toISOString(), label, tree: sub, newick: TreeKit.toNewick(sub),
+      ms: 0, lnl: null, model: run.model || '', support: run.support || 'none', command: `clade of ${ids.length} tips taken from the ${run.label} tree of “${P.name}”`,
+      input: { n: ids.length, sites: 0, seqType: P.seqType, alnMethod: 'clade' }, names: Object.fromEntries(ids.map((id) => [id, displayName({ name: id }, run)])) }];
+    p.nextRun = 2; p.currentRun = 'r1';
+    logStep(p, 'clade', `Made from a clade of ${ids.length} sequences of the ${run.label} tree in “${P.name}”`);
+    const S = await openInSession(p, { tab: 'tree' });
+    if (S) toast(`Opened the clade in a new session. ${p.alignment ? 'Its alignment is ready: build a new tree, or realign on the Alignment page.' : 'Align its sequences to build a new tree.'}`, 6000);
+  }
+  function leaveOut(seqs) {
+    seqSnapshot(`leave out ${seqs.length}`);
+    seqs.forEach((s) => (s.include = false));
+    logStep(P, 'leaveout', `Left out ${seqs.length} sequence${seqs.length === 1 ? '' : 's'} from the tree view: ${seqs.slice(0, 6).map((s) => s.name).join(', ')}${seqs.length > 6 ? '…' : ''}`);
+    seqsChanged();
+    toast(`Left out ${seqs.length} sequence${seqs.length === 1 ? '' : 's'}. Align again to make a tree without ${seqs.length === 1 ? 'it' : 'them'}.`, 5000);
+  }
+  function removeFromTree(node) {
+    const run = currentRun(); if (!run) return;
+    const gone = new Set(TreeKit.leaves(node).map((l) => l.name)), keep = new Set(TreeKit.leaves(run.tree).map((l) => l.name).filter((x) => !gone.has(x)));
+    if (keep.size < 3) { toast('A tree needs at least 3 sequences.'); return; }
+    edit((r) => CompareKit.prune(r.tree, keep));
+    toast(`Removed ${gone.size} sequence${gone.size === 1 ? '' : 's'} from this tree (Undo brings ${gone.size === 1 ? 'it' : 'them'} back).`);
+  }
+
+  // ---- identity table ----
+  const identCache = { key: '', m: null };
+  async function identityOf(a, onProgress) {
+    const key = a.date + '|' + a.rows.length + '|' + a.rows[0].length;
+    if (identCache.key !== key) { identCache.m = await CompareKit.identityMatrix(a.rows, onProgress); identCache.key = key; }
+    return identCache.m;
+  }
+  function identityOrder(a, how) {             // alignment rows in tree order when asked and possible
+    const run = currentRun();
+    if (how === 'tree' && run) {
+      const pos = new Map(a.ids.map((id, i) => [id, i])), out = [];
+      for (const l of TreeKit.leaves(run.tree)) if (pos.has(l.name)) { out.push(pos.get(l.name)); pos.delete(l.name); }
+      if (out.length >= 2) return out.concat([...pos.values()]);
+    }
+    return a.ids.map((_, i) => i);
+  }
+  function identitySub(m, idx) {
+    const n = idx.length, id = new Float32Array(n * n), cmp = new Int32Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { id[i * n + j] = m.id[idx[i] * m.n + idx[j]]; cmp[i * n + j] = m.cmp[idx[i] * m.n + idx[j]]; }
+    return { n, id, cmp };
+  }
+  function identityRange(sub, lo) {
+    if (lo !== 'auto' && lo != null) return [+lo, 100];
+    let a = 100;
+    for (let i = 0; i < sub.n; i++) for (let j = 0; j < sub.n; j++) if (i !== j && sub.cmp[i * sub.n + j] > 0) a = Math.min(a, sub.id[i * sub.n + j]);
+    return [Math.min(95, Math.floor(a / 5) * 5), 100];
+  }
+  function identityFigure(sub, names, o) {     // o: width, fontSize, fontFamily, numbers, lo ('auto' or a number), rectsUpTo
+    const [lo, hi] = identityRange(sub, o.lo), n = sub.n;
+    const col = (v, i, j) => (i !== j && sub.cmp[i * n + j] === 0 ? '#E4E4E0' : CompareKit.ramp(CompareKit.IDENTITY_RAMP, (v - lo) / (hi - lo)));
+    let image = null;
+    if (n > (o.rectsUpTo || 150)) {                    // a large table: the cells as one picture
+      const cv = document.createElement('canvas'); cv.width = n; cv.height = n;
+      const g = cv.getContext('2d'), img = g.createImageData(n, n);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const c = col(sub.id[i * n + j], i, j), k = (i * n + j) * 4; img.data[k] = parseInt(c.slice(1, 3), 16); img.data[k + 1] = parseInt(c.slice(3, 5), 16); img.data[k + 2] = parseInt(c.slice(5, 7), 16); img.data[k + 3] = 255; }
+      g.putImageData(img, 0, 0); image = cv.toDataURL('image/png');
+    }
+    return CompareKit.heatmapSVG(names, sub, { width: o.width, fontSize: o.fontSize, fontFamily: o.fontFamily, numbers: o.numbers, min: lo, max: hi, image, title: o.title });
+  }
+  function identityStats(sub) {
+    let lo = 100, hi = 0, sum = 0, k = 0;
+    for (let i = 0; i < sub.n; i++) for (let j = i + 1; j < sub.n; j++) if (sub.cmp[i * sub.n + j] > 0) { const v = sub.id[i * sub.n + j]; lo = Math.min(lo, v); hi = Math.max(hi, v); sum += v; k++; }
+    return k ? { lo, hi, mean: sum / k } : null;
+  }
+  function identityCSV(m, idx, names) {
+    const rows = [['', ...names]];
+    idx.forEach((i, r) => rows.push([names[r], ...idx.map((j) => (i !== j && m.cmp[i * m.n + j] === 0 ? '' : (Math.round(m.id[i * m.n + j] * 10) / 10).toFixed(1)))]));
+    return FileKit.csvFile(rows);
+  }
+  let idShown = null;
+  const openIdentity = quick('the identity table', async (how) => {
+    const a = P.alignment;
+    if (!a || a.rows.length < 2) { toast('Align the sequences first.'); return; }
+    $('idOrder').querySelector('[value=tree]').disabled = !currentRun();
+    $('idOrder').value = how === 'tree' && currentRun() ? 'tree' : 'aln';
+    $('idPrev').innerHTML = ''; $('idDlg').showModal();
+    await identityOf(a, (f) => { $('idInfo').textContent = `Comparing every pair of sequences… ${Math.round(f * 100)}%`; });
+    drawIdentity();
+  });
+  function drawIdentity() {
+    const a = P.alignment, m = identCache.m; if (!a || !m) return;
+    const idx = identityOrder(a, $('idOrder').value), sub = identitySub(m, idx), names = idx.map((i) => nameOf(a.ids[i]));
+    const fig = identityFigure(sub, names, { width: Math.max(520, Math.min(1500, ($('idPrev').clientWidth || 900) - 40)), fontSize: 11, numbers: $('idNums').checked, lo: $('idLo').value });
+    $('idPrev').innerHTML = fig.svg;
+    const st = identityStats(sub);
+    $('idInfo').textContent = `${sub.n} sequences × ${a.rows[0].length} alignment columns` + (st ? ` · identity between pairs ${st.lo.toFixed(1)}–${st.hi.toFixed(1)}% (mean ${st.mean.toFixed(1)}%)` : '') + (sub.n > 400 ? ' · names are left out of pictures of more than 400 sequences' : '');
+    idShown = { sub, names, idx };
+  }
+  $('alnIdent').onclick = () => openIdentity('aln');
+  $('vIdent').onclick = () => openIdentity('tree');
+  $('idClose').onclick = () => $('idDlg').close();
+  for (const id of ['idOrder', 'idNums', 'idLo']) $(id).onchange = drawIdentity;
+  $('idCsv').onclick = () => { if (idShown) download(fileSafe(P.name) + '_identity_table.csv', identityCSV(identCache.m, idShown.idx, idShown.names), 'text/csv'); };
+  const idFigure = () => identityFigure(idShown.sub, idShown.names, { width: 900, fontSize: 10, numbers: $('idNums').checked, lo: $('idLo').value, rectsUpTo: 300 });
+  $('idSvg').onclick = () => { if (idShown) download(fileSafe(P.name) + '_identity_table.svg', xmlHead + idFigure().svg, 'image/svg+xml'); };
+  $('idPng').onclick = () => { if (idShown) { const f = idFigure(); svgToPng(f.svg, f.width * 300 / 72, f.height * 300 / 72, fileSafe(P.name) + '_identity_table.png', '#ffffff'); } };
+
+  // ---- comparing two trees (tanglegram and Robinson–Foulds distance) ----
+  let lastCompare = null;                      // the last comparison made (offered as a panel of a multi-panel figure)
+  function allRuns() { return sessions.flatMap((S) => projOf(S).runs.map((r, i) => ({ S, r, i, value: S.id + '|' + r.id }))); }
+  function runRef(value) {
+    const [sid, rid] = String(value || '').split('|'), S = sessions.find((x) => x.id === sid), p = S && projOf(S), r = p && p.runs.find((x) => x.id === rid);
+    return r ? { S, p, r, i: p.runs.indexOf(r) } : null;
+  }
+  function fillCompareSelects() {
+    const list = allRuns(), groups = sessions.filter((S) => projOf(S).runs.length);
+    const html = groups.map((S) => `<optgroup label="${esc(projOf(S).name)}${S === cur ? ' (this session)' : ''}">` +
+      list.filter((x) => x.S === S).map((x) => `<option value="${esc(x.value)}">${x.i + 1} · ${esc(x.r.label)}</option>`).join('') + '</optgroup>').join('');
+    const L = $('tgLeft').value, R = $('tgRight').value, has = (v) => list.some((x) => x.value === v);
+    $('tgLeft').innerHTML = html; $('tgRight').innerHTML = html;
+    $('tgLeft').value = has(L) ? L : cur.id + '|' + (P.currentRun || '');
+    if (!$('tgLeft').value && list.length) $('tgLeft').value = list[0].value;
+    const other = list.find((x) => x.value !== $('tgLeft').value && x.S === cur) || list.find((x) => x.value !== $('tgLeft').value);
+    $('tgRight').value = has(R) && R !== $('tgLeft').value ? R : other ? other.value : $('tgLeft').value;
+  }
+  function leafNaming(ref) {                   // names and organisms of the tips of a tree in any open session
+    const p = ref.p, byId = new Map(p.seqs.map((s) => [s.id, s]));
+    const label = (l) => { const s = byId.get(l.name); return s ? s.name : (ref.r.names && ref.r.names[l.name]) || l.name; };
+    const orgCol = p.meta ? ['Organism', 'Species'].map((h) => p.meta.headers.indexOf(h)).find((i) => i > 0) : undefined;
+    const rows = p.meta ? p.meta.rows.filter((r) => r[0]) : [];
+    const org = (l) => {
+      const s = byId.get(l.name), nm = label(l);
+      if (orgCol) { const row = matchRow(rows, nm, [nm, s ? s.desc || '' : '', l.name].join(' ').toLowerCase()); if (row && row[orgCol]) return row[orgCol]; }
+      const o = s ? organismOf(s) : ''; if (o) return o;
+      const m = String(nm).replace(/_/g, ' ').match(/^([A-Z][a-z]+ [a-z][a-z.-]+)/); return m ? m[1] : '';
+    };
+    return { label, org };
+  }
+  function makeCompare() {
+    const A = runRef($('tgLeft').value), B = runRef($('tgRight').value); if (!A || !B) return null;
+    const how = $('tgMatch').value, na = leafNaming(A), nb = leafNaming(B);
+    const keyOf = (nm) => (how === 'org' ? (l) => nm.org(l).split(/\s+/).slice(0, 2).join(' ').toLowerCase() || null : (l) => String(nm.label(l)).trim().toLowerCase());
+    const ka = keyOf(na), kb = keyOf(nb);
+    const res = CompareKit.rf(A.r.tree, B.r.tree, ka, kb);
+    const u = $('tgUntangle').checked ? CompareKit.untangle(A.r.tree, B.r.tree, ka, kb)
+      : { a: A.r.tree, b: B.r.tree, x: CompareKit.crossings(CompareKit.matchPairs(A.r.tree, B.r.tree, ka, kb)), before: null };
+    let colorOf = null;                                       // lines in the group colour of the left sequence (this session's groups)
+    if ($('tgColor').checked && A.S === cur && P.meta) {
+      const mc = metaColouring(A.r);
+      if (mc) { const m = new Map(); for (const l of TreeKit.leaves(A.r.tree)) { const c = mc.colorOf(l); if (c) m.set(ka(l), c); } colorOf = (k) => m.get(k) || null; }
+    }
+    const titleOf = (X) => `${X.S !== cur ? projOf(X.S).name + ': ' : ''}${X.i + 1} · ${X.r.label}`;
+    const phylo = $('tgPhylo').checked, names = $('tgNames').checked, italic = V().italic;
+    const draw = (o) => CompareKit.tanglegram({ tree: u.a, label: na.label, key: ka, title: titleOf(A) }, { tree: u.b, label: nb.label, key: kb, title: titleOf(B) },
+      Object.assign({ phylo, names, colorOf, italic }, o));
+    return { A, B, how, res, u, draw, title: `${titleOf(A)} vs ${titleOf(B)}` };
+  }
+  function drawCompare() {
+    const c = makeCompare(); if (!c) { $('tgPrev').innerHTML = ''; $('tgInfo').textContent = 'Make or open at least one tree.'; return; }
+    lastCompare = c;
+    const fig = c.draw({ width: Math.max(560, Math.min(1300, ($('tgPrev').clientWidth || 800) - 40)), fontSize: 11 });
+    $('tgPrev').innerHTML = fig.svg;
+    const r = c.res, na = TreeKit.leaves(c.A.r.tree).length, nb = TreeKit.leaves(c.B.r.tree).length, what = c.how === 'org' ? 'organisms' : 'sequences';
+    const noOrg = c.how === 'org' && fig.lines === 0;
+    const rfText = noOrg ? 'No organism names are known for these sequences. Use <b>Get taxonomy</b> on the Sequences page, or load a groups table with an Organism column, then compare again.'
+      : r.rf == null ? `Too few ${what} are found once in both trees for a Robinson–Foulds distance (at least 4 are needed).`
+      : `<b>Robinson–Foulds distance ${r.rf}</b> of at most ${r.max} (${(r.norm * 100).toFixed(0)}% of the groupings differ; ${r.common} of ${r.splitsA} and ${r.splitsB} are shared), on the ${r.shared} ${what} found once in both trees.`;
+    $('tgInfo').innerHTML = `${fig.lines} line${fig.lines === 1 ? '' : 's'} join the trees (${na} tips on the left, ${nb} on the right). ${rfText}` +
+      (r.onlyA.length || r.onlyB.length ? ` Only on the left: ${r.onlyA.length}; only on the right: ${r.onlyB.length}.` : '') +
+      (c.u.before != null ? ` Crossing lines: ${c.u.before.toLocaleString()} before turning branches, ${c.u.x.toLocaleString()} after.` : ` Crossing lines: ${c.u.x.toLocaleString()}.`);
+  }
+  $('vCompare').onclick = () => {
+    if (!allRuns().length) { toast('Build or open a tree first.'); return; }
+    fillCompareSelects();
+    $('tgColorWrap').hidden = !P.meta; $('tgPhylo').checked = false;
+    $('tgDlg').showModal(); drawCompare();
+  };
+  $('tgClose').onclick = () => $('tgDlg').close();
+  for (const id of ['tgLeft', 'tgRight', 'tgMatch', 'tgUntangle', 'tgPhylo', 'tgNames', 'tgColor']) $(id).onchange = drawCompare;
+  const tgFig = () => lastCompare.draw({ width: 900, fontSize: 10 });
+  $('tgSVG').onclick = () => { if (lastCompare) download(fileSafe(P.name) + '_tree_comparison.svg', xmlHead + tgFig().svg, 'image/svg+xml'); };
+  $('tgPNG').onclick = () => { if (lastCompare) { const f = tgFig(); svgToPng(f.svg, f.width * 300 / 72, f.height * 300 / 72, fileSafe(P.name) + '_tree_comparison.png', '#ffffff'); } };
+
+  // ---- multi-panel figure: two to four trees, tables or comparisons with panel letters ----
+  let mpInit = false;
+  function panelChoices() {
+    const out = [['', '— none —']];
+    P.runs.forEach((r, i) => out.push(['run:' + r.id, `Tree ${i + 1} · ${r.label}`]));
+    if (P.alignment && P.alignment.rows.length >= 2) out.push(['ident', 'Identity table (in tree order)']);
+    if (lastCompare) out.push(['compare', 'Tree comparison (the last one made)']);
+    return out;
+  }
+  function fillPanels() {
+    const ch = panelChoices(), has = (v) => ch.some(([x]) => x === v), runs = ch.filter(([v]) => v.startsWith('run:')).map(([v]) => v);
+    const defs = [runs.includes('run:' + P.currentRun) ? 'run:' + P.currentRun : runs[0] || '', runs.find((v) => v !== 'run:' + P.currentRun) || (has('ident') ? 'ident' : ''), '', ''];
+    document.querySelectorAll('.mpPanel').forEach((sel, i) => {
+      const old = sel.value;
+      sel.innerHTML = ch.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+      sel.value = mpInit && has(old) ? old : defs[i] || '';
+    });
+    mpInit = true;
+  }
+  function panelSVG(kind, wPt, f) {
+    if (kind.startsWith('run:')) {
+      const run = P.runs.find((r) => 'run:' + r.id === kind); if (!run) return null;
+      return TreeKit.render(viewTree(run), Object.assign(treeOptions(run, true), { width: wPt, fontSize: f.pt, fontFamily: f.font, interactive: false, minWidth: 60, scaleBar: true, showLegend: f.legend, legendBelow: true }));
+    }
+    if (kind === 'ident' && identCache.m && P.alignment) {
+      const a = P.alignment, idx = identityOrder(a, 'tree');
+      return identityFigure(identitySub(identCache.m, idx), idx.map((i) => nameOf(a.ids[i])), { width: wPt, fontSize: f.pt, fontFamily: f.font, lo: 'auto', rectsUpTo: 250 });
+    }
+    if (kind === 'compare' && lastCompare) return lastCompare.draw({ width: wPt, fontSize: f.pt, fontFamily: f.font });
+    return null;
+  }
+  const nestSVG = (svg, x, y, w, h) => svg.replace(/^<svg [^>]*?viewBox="([^"]+)"[^>]*>/, (m0, vb) => `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${vb}"${(m0.match(/ font-family="[^"]*"/) || [''])[0]}>`);
+  async function multiPanel() {
+    const kinds = [...document.querySelectorAll('.mpPanel')].map((s) => s.value).filter(Boolean);
+    if (!kinds.length) return null;
+    if (kinds.includes('ident') && P.alignment) await identityOf(P.alignment);
+    const mm = +$('mpWidth').value, W = mm / 25.4 * 72, pt = Math.max(4, Math.min(16, +$('mpSize').value || 7)), font = $('mpFont').value, legend = $('mpLegend').checked;
+    const arr = $('mpArr').value, cols = arr === 'col' ? 1 : arr === 'grid' ? Math.min(2, kinds.length) : kinds.length;
+    const gap = pt * 1.8, lt = $('mpLetters').value, letterH = lt ? pt * 2 : 0, cellW = (W - gap * (cols - 1)) / cols;
+    const panels = kinds.map((k) => panelSVG(k, cellW, { pt, font, legend })).filter(Boolean);
+    const letter = (i) => (!lt ? '' : lt === 'A' ? String.fromCharCode(65 + i) : lt === 'a' ? String.fromCharCode(97 + i) : `(${String.fromCharCode(97 + i)})`);
+    const out = [], scaled = [];
+    let y = 0;
+    for (let r = 0; r * cols < panels.length; r++) {
+      const row = panels.slice(r * cols, r * cols + cols);
+      const sizes = row.map((p) => { const k = Math.min(1, cellW / p.width); return { w: p.width * k, h: p.height * k, k }; });
+      const h = Math.max(...sizes.map((s) => s.h));
+      row.forEach((p, c) => {
+        const i = r * cols + c, x = c * (cellW + gap), s = sizes[c];
+        if (s.k < 0.995) scaled.push(`${letter(i) || 'panel ' + (i + 1)} at ${Math.round(s.k * 100)}%`);
+        if (lt) out.push(`<text x="${x.toFixed(2)}" y="${(y + pt * 1.45).toFixed(2)}" font-size="${(pt * 1.5).toFixed(2)}" font-weight="700" fill="#1d1d1b">${esc(letter(i))}</text>`);
+        out.push(nestSVG(p.svg, x, y + letterH, s.w, s.h));
+      });
+      y += letterH + h + gap;
+    }
+    const H = Math.max(10, y - gap), wmm = W / 72 * 25.4, hmm = H / 72 * 25.4;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" width="${wmm.toFixed(1)}mm" height="${hmm.toFixed(1)}mm" font-family="${esc(font)}"><rect width="100%" height="100%" fill="#ffffff"/>${out.join('')}</svg>`;
+    return { svg, wmm, hmm, n: panels.length, scaled };
+  }
+  async function updatePanels() {
+    const f = await multiPanel();
+    if (!f) { $('mpPrev').innerHTML = ''; $('mpInfo').textContent = 'Choose at least one panel.'; return; }
+    $('mpPrev').innerHTML = f.svg;
+    $('mpInfo').textContent = `${f.n} panel${f.n === 1 ? '' : 's'} · ${f.wmm.toFixed(0)} × ${f.hmm.toFixed(0)} mm` + (f.scaled.length ? ` · shrunk to fit their space: ${f.scaled.join(', ')} (smaller text there; choose a wider figure or another arrangement)` : '');
+  }
+  $('exPanels').onclick = () => { if (!P.runs.length) { toast('Build or open a tree first.'); return; } fillPanels(); $('mpDlg').showModal(); updatePanels(); };
+  $('mpClose').onclick = () => $('mpDlg').close();
+  for (const el of [...document.querySelectorAll('.mpPanel'), $('mpArr'), $('mpWidth'), $('mpLetters'), $('mpFont'), $('mpSize'), $('mpLegend')]) el.addEventListener('change', updatePanels);
+  const mpName = (ext) => fileSafe(P.name) + '_figure_panels.' + ext;
+  $('mpSVG').onclick = async () => { const f = await multiPanel(); if (f) download(mpName('svg'), xmlHead + f.svg, 'image/svg+xml'); };
+  $('mpPDF').onclick = async () => { const f = await multiPanel(); if (f) printSVG(f.svg, fileSafe(P.name) + '_figure_panels', `size:${f.wmm.toFixed(1)}mm ${f.hmm.toFixed(1)}mm;margin:0`); };
+  const mpPNG = (dpi) => async () => { const f = await multiPanel(); if (f) svgToPng(f.svg, f.wmm / 25.4 * dpi, f.hmm / 25.4 * dpi, mpName(dpi + 'dpi.png'), '#ffffff'); };
+  $('mpPNG3').onclick = mpPNG(300); $('mpPNG6').onclick = mpPNG(600);
+
+  // ---- trees for other programs: NEXUS with colours (FigTree) and annotation files (iTOL) ----
+  function tipColours(run) {                   // colour of each name as shown (own colour, else group colour)
+    const meta = metaColouring(run), v = V();
+    return (l) => l.labelColor || (meta && v.nameColors ? meta.colorOf(l) : null) || null;
+  }
+  function nexusOf(run) {
+    const leaves = TreeKit.leaves(run.tree), tc = tipColours(run), q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+    const name = (l) => displayName(l, run), num = (x) => String(Number((+x || 0).toPrecision(10)));
+    const inClade = new Map();                // node -> colour of the coloured clade around it (FigTree colours each branch)
+    (function walk(n, c) { const col = n.color || c; if (col && n !== run.tree) inClade.set(n, col); n.children.forEach((k) => walk(k, col)); })(run.tree, null);
+    const ann = (n) => {
+      const a = [];
+      if (inClade.has(n)) a.push(`!color=${inClade.get(n)}`);
+      if (n.cladeLabel && n.children.length) a.push(`clade=${q(n.cladeLabel).replace(/^'|'$/g, '"')}`);
+      if (n.support != null && n.children.length) a.push(`support=${q(n.support).replace(/^'|'$/g, '"')}`);
+      return a.length ? `[&${a.join(',')}]` : '';
+    };
+    const w = (n, root) => (n.children.length ? `(${n.children.map((c) => w(c, false)).join(',')})${n.support != null && !root ? q(n.support) : ''}` : q(name(n))) + ann(n) + (root ? '' : ':' + num(n.len));
+    return ['#NEXUS', `[Written by ${APP.name} ${APP.version} on ${new Date().toISOString().slice(0, 10)} from the session “${P.name}”. In FigTree, names keep their colours and the branches of coloured clades are coloured; clade names, and support values, are node attributes.]`, '',
+      'begin taxa;', `\tdimensions ntax=${leaves.length};`, '\ttaxlabels', ...leaves.map((l) => `\t${q(name(l))}${tc(l) ? `[&!color=${tc(l)}]` : ''}`), ';', 'end;', '',
+      'begin trees;', `\ttree ${q(run.label)} = [&R] ${w(run.tree, true)};`, 'end;', ''].join('\n');
+  }
+  $('exNexus').onclick = () => { const r = currentRun(); if (r) download(exportBase() + '_FigTree.nex', nexusOf(r)); };
+  function itolFiles(run) {                    // [{ name, data }]: the tree with simple ids, and annotation files that refer to them
+    const leaves = TreeKit.leaves(run.tree), id = new Map(), used = new Set();
+    for (const l of leaves) {
+      let base = String(displayName(l, run)).replace(/[\s]+/g, '_').replace(/[()[\]:;,'"|]/g, '').slice(0, 80) || 'tip', x = base;
+      for (let k = 2; used.has(x); k++) x = base + '_' + k;
+      used.add(x); id.set(l, x);
+    }
+    const T = '\t', files = [], tc = tipColours(run), clean = (s) => String(s).replace(/[\t\r\n]+/g, ' ');
+    files.push({ name: 'tree.nwk', data: TreeKit.toNewick(run.tree, (l) => id.get(l)) + '\n' });
+    files.push({ name: 'labels.txt', data: ['LABELS', 'SEPARATOR TAB', 'DATA', ...leaves.map((l) => id.get(l) + T + clean(displayName(l, run)))].join('\n') + '\n' });
+    const lca = (n) => { const ls = TreeKit.leaves(n); return n.children.length ? id.get(TreeKit.leaves(n.children[0])[0]) + '|' + id.get(TreeKit.leaves(n.children[n.children.length - 1]).slice(-1)[0]) : id.get(ls[0]); };
+    const style = ['TREE_COLORS', 'SEPARATOR TAB', 'DATA'];
+    for (const n of TreeKit.allNodes(run.tree)) if (n.color && n.children.length && n !== run.tree) style.push([lca(n), 'range', n.color, clean(n.cladeLabel || (n.grp && n.grp.value) || 'clade')].join(T));
+    for (const l of leaves) {
+      const c = tc(l), m = markSetOf(l.name), bold = m && m.bold;
+      if (c || bold) style.push([id.get(l), 'label', c || '#000000', bold ? 'bold' : 'normal', '1'].join(T));
+    }
+    if (style.length > 3) files.push({ name: 'colors_styles.txt', data: style.join('\n') + '\n' });
+    const meta = metaColouring(run);
+    if (meta && meta.legend.length) {
+      files.push({ name: 'colorstrip_' + fileSafe(meta.title) + '.txt', data: ['DATASET_COLORSTRIP', 'SEPARATOR TAB', 'DATASET_LABEL' + T + clean(meta.title), 'COLOR' + T + '#2f6fb0',
+        'LEGEND_TITLE' + T + clean(meta.title), 'LEGEND_SHAPES' + T + meta.legend.map(() => '1').join(T), 'LEGEND_COLORS' + T + meta.legend.map((x) => x.color).join(T), 'LEGEND_LABELS' + T + meta.legend.map((x) => clean(x.label)).join(T),
+        'DATA', ...leaves.map((l) => { const c = meta.colorOf(l); return c ? [id.get(l), c, clean((metaRows(run).get(l.name) || [])[P.meta.col] || '')].join(T) : null; }).filter(Boolean)].join('\n') + '\n' });
+    }
+    const mo = markOptions(run);
+    if (mo.markOf) {
+      const code = { square: 1, circle: 2, star: 3, triangle: 4, diamond: 1 };
+      files.push({ name: 'symbols_marks.txt', data: ['DATASET_SYMBOL', 'SEPARATOR TAB', 'DATASET_LABEL' + T + 'Marked sequences', 'COLOR' + T + '#D55E00', 'MAXIMUM_SIZE' + T + '10',
+        'LEGEND_TITLE' + T + 'Marked sequences', 'LEGEND_SHAPES' + T + mo.legend.items.map((x) => code[x.shape] || 2).join(T), 'LEGEND_COLORS' + T + mo.legend.items.map((x) => x.color).join(T), 'LEGEND_LABELS' + T + mo.legend.items.map((x) => clean(x.label)).join(T),
+        'DATA', ...leaves.map((l) => { const m = markSetOf(l.name); return m ? [id.get(l), code[m.shape] || 2, 10, m.color, 1, 1, clean(m.label)].join(T) : null; }).filter(Boolean)].join('\n') + '\n' });
+    }
+    files.push({ name: 'README.txt', data: [`Files for iTOL (Interactive Tree Of Life, itol.embl.de), made by ${APP.name} ${APP.version} from the ${run.label} tree of “${P.name}”.`, '',
+      '1. Upload tree.nwk at itol.embl.de (Upload a tree).', '2. Drag each of the .txt files onto the tree in your browser:',
+      '   labels.txt          the names as in PhyloSense (the tree file uses short ids without spaces)',
+      '   colors_styles.txt   coloured clades (as ranges), name colours and bold names',
+      '   colorstrip_*.txt    the groups as a colour strip with a legend',
+      '   symbols_marks.txt   the marked sequences (iTOL has no diamond: diamonds become squares)', '',
+      'The files follow the iTOL annotation templates (itol.embl.de/help.cgi).', '',
+      'If you use iTOL for your figure, cite: Letunic I, Bork P (2024) Interactive Tree of Life (iTOL) v6: recent updates to the phylogenetic tree display and annotation tool. Nucleic Acids Res 52(W1):W78-W82. doi:10.1093/nar/gkae268'].join('\r\n') + '\r\n' });
+    return files;
+  }
+  $('exItol').onclick = quick('making the iTOL files', async () => { const r = currentRun(); if (!r) return; download(exportBase() + '_iTOL.zip', await FileKit.zip(itolFiles(r).map((f) => ({ name: 'iTOL/' + f.name, data: f.data })))); });
+
+  // ---- pictures as data (for the PDF report and the results file) ----
+  function svgPicture(svg, pxW, pxH, bg) {     // -> { canvas, width, height }
+    return new Promise((resolve, reject) => {
+      const img = new Image(), url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      img.onload = () => {
+        const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(pxW)); cv.height = Math.max(1, Math.round(pxH));
+        const g = cv.getContext('2d'); g.fillStyle = bg || '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url); resolve({ canvas: cv, width: cv.width, height: cv.height });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('could not draw the picture')); };
+      img.src = url;
+    });
+  }
+  const canvasBlob = (cv) => new Promise((resolve) => cv.toBlob(resolve, 'image/png'));
+  function canvasRGB(cv) {
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, rgb = new Uint8Array(cv.width * cv.height * 3);
+    for (let i = 0, j = 0; i < d.length; i += 4) { rgb[j++] = d[i]; rgb[j++] = d[i + 1]; rgb[j++] = d[i + 2]; }
+    return { width: cv.width, height: cv.height, rgb };
+  }
+  function alignmentPicture() {                // overview of the alignment: residues that match the column's most common one are dark
+    const a = P.alignment, n = a.rows.length, L = a.rows[0].length, keep = new Set(keptColumns());
+    const W = Math.min(2400, L), rowH = Math.max(1, Math.min(8, Math.floor(1600 / n))), H = n * rowH + 10;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'), img = g.createImageData(W, H);
+    const cons = new Array(W);
+    for (let x = 0; x < W; x++) { const c = Math.floor(x * L / W), cnt = {}; let best = '', bc = 0; for (const r of a.rows) { const ch = r[c].toUpperCase(); if (ch === '-' || ch === '.') continue; cnt[ch] = (cnt[ch] || 0) + 1; if (cnt[ch] > bc) { bc = cnt[ch]; best = ch; } } cons[x] = best; }
+    for (let i = 0; i < n; i++) for (let x = 0; x < W; x++) {
+      const ch = a.rows[i][Math.floor(x * L / W)].toUpperCase(), gap = ch === '-' || ch === '.', rgb = gap ? [255, 255, 255] : ch === cons[x] ? [47, 111, 176] : [158, 197, 228];
+      for (let y = 0; y < rowH; y++) { const k = ((i * rowH + y) * W + x) * 4; img.data[k] = rgb[0]; img.data[k + 1] = rgb[1]; img.data[k + 2] = rgb[2]; img.data[k + 3] = 255; }
+    }
+    for (let x = 0; x < W; x++) { const used = keep.has(Math.floor(x * L / W)), rgb = used ? [29, 29, 27] : [210, 210, 205]; for (let y = n * rowH + 3; y < H - 1; y++) { const k = (y * W + x) * 4; img.data[k] = rgb[0]; img.data[k + 1] = rgb[1]; img.data[k + 2] = rgb[2]; img.data[k + 3] = 255; } }
+    for (let y = n * rowH; y < n * rowH + 3; y++) for (let x = 0; x < W; x++) { const k = (y * W + x) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = img.data[k + 3] = 255; }
+    for (let x = 0; x < W; x++) { const k = ((H - 1) * W + x) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = img.data[k + 3] = 255; }
+    g.putImageData(img, 0, 0);
+    return canvasBlob(cv);
+  }
+
+  // ---- methods report (PDF): every step, setting, program version and reference, with the tree ----
+  function citations() {                       // the references of the guide's "How to cite" section (one list for both)
+    const out = new Map();
+    for (const li of $('guideArticle').querySelectorAll('li')) { const b = li.querySelector('strong'); if (b && /\(\d{4}\)/.test(li.textContent)) out.set(b.textContent.trim(), li.textContent.replace(/\s+/g, ' ').trim()); }
+    return out;
+  }
+  function usedReferences(run) {
+    const used = [], a = P.alignment, add = (...k) => { for (const x of k) if (!used.includes(x)) used.push(x); };
+    if (a && a.program && a.program !== 'none') add('MAFFT');
+    if (run && !run.imported) {
+      if (run.method === 'fasttree') add('FastTree');
+      if (run.method === 'iqtree') { add('IQ-TREE'); if (/ModelFinder|MFP/.test(run.command || '')) add('ModelFinder'); if (/UFBoot/.test(run.support || '')) add('Ultrafast bootstrap'); if (/SH-aLRT/.test(run.support || '')) add('SH-aLRT'); }
+      if (run.method === 'nj') { add('Neighbor-Joining'); if (/bootstrap/i.test(run.support || '')) add('Bootstrap'); }
+      const m = String(run.model || '');
+      const models = [['LG', /^LG\b/], ['WAG', /^WAG\b/], ['JTT', /^JTT/], ['Q.pfam', /^Q\.PFAM/i], ['GTR', /^GTR\b/], ['HKY', /^HKY/], ['Kimura 2-parameter', /^(K2P|K80|Kimura)/], ['Jukes–Cantor', /^(JC|Jukes)/]];
+      for (const [k, re] of models) if (re.test(m)) add(k);
+    }
+    if (run && run.asr) add('Ancestral reconstruction');
+    if ((P.log || []).some((e) => e.kind === 'blast')) add('BLAST+', 'EMBL-EBI Job Dispatcher');
+    if (P.domains) add('Pfam');
+    if ((P.log || []).some((e) => e.kind === 'neardup')) add('CD-HIT');
+    if (P.seqs.some((s) => s.source === 'UniProt') || (P.log || []).some((e) => e.kind === 'taxonomy' || e.kind === 'search')) add('UniProt');
+    return used;
+  }
+  function reportBlocks(run) {
+    const B = [], a = P.alignment, inc = included(), h = (t) => B.push({ h: t }), kv = (k, v) => B.push({ kv: [k, v] }), li = (t) => B.push({ li: t });
+    const kind = P.seqType === 'protein' ? 'protein' : P.seqType === 'coding' ? 'protein-coding DNA' : 'DNA';
+    h('Sequences');
+    kv('Sequences', `${P.seqs.length} in the session; ${inc.length} selected for the alignment (${kind})`);
+    const lens = inc.map((s) => s.seq.replace(/[-.]/g, '').length).sort((x, y) => x - y);
+    if (lens.length) kv('Lengths', `${lens[0]}–${lens[lens.length - 1]} ${isDNA() ? 'bp' : 'aa'} (median ${lens[Math.floor(lens.length / 2)]})`);
+    const src = new Map(); for (const s of inc) { const k = sourceLabel(s); src.set(k, (src.get(k) || 0) + 1); }
+    const srcWords = { Example: 'from the built-in example', File: 'from files', Pasted: 'pasted', 'BLAST query': 'BLAST query' };
+    if (src.size) kv('Sources', [...src].map(([k, v]) => `${v} ${srcWords[k] || 'from ' + k}`).join(', '));
+    if (P.meta) kv('Groups', `${P.meta.headers.slice(1).join(', ')}; coloured by ${P.meta.headers[P.meta.col]}`);
+    if (P.marks.sets.length) kv('Marks', P.marks.sets.map((m) => `${m.label} (${Object.values(P.marks.of).filter((x) => x === m.id).length})`).join(', '));
+    if ((P.log || []).length) { h('Steps, in order'); for (const e of P.log) li(`${new Date(e.t).toLocaleString()}: ${e.text}`); }
+    if (a) {
+      h('Alignment');
+      kv('Program', `${a.program && a.program !== 'none' ? a.program + ', ' : ''}${a.method}`);
+      kv('Size', `${a.rows.length} sequences × ${a.rows[0].length} columns`);
+      kv('Gappy columns', P.trim.on ? `columns with more than ${P.trim.pct}% gaps removed before tree building (${keptColumns().length} columns used)` : 'all columns used');
+      kv('Made', new Date(a.date).toLocaleString());
+      if (a.sig !== inputSignature()) kv('Note', 'the sequences changed after this alignment was made');
+    }
+    if (run) {
+      h('Tree');
+      for (const line of runDetails(run).split('\n').slice(1)) { const i = line.indexOf(': '); if (i > 0 && i < 30) kv(line.slice(0, i), line.slice(i + 2)); else B.push({ p: line }); }
+      const v = V();
+      kv('Shown as', [({ rect: 'rectangular', circular: 'circular', half: 'half-circle', unrooted: 'unrooted' })[v.layout], v.phylo ? 'branch lengths' : 'cladogram', v.support !== 'off' ? `support as ${v.support} (strong ≥ ${v.supMin}, moderate ≥ ${v.supMid})` : 'no support marks', `palette ${(PALETTES[v.palette] || PALETTES.cb).name}`].join('; '));
+    }
+    h('Programs');
+    kv(APP.name, `${APP.version} (${APP.url}); all calculations ran in the web browser`);
+    kv('Engines', `MAFFT ${VERSIONS.mafft}, FastTree ${VERSIONS.fasttree}, IQ-TREE ${VERSIONS.iqtree}, compiled to WebAssembly`);
+    const cites = citations(), used = usedReferences(run).filter((k) => cites.has(k));
+    if (used.length) { h('References'); for (const k of used) li(cites.get(k)); }
+    return B;
+  }
+  async function reportPDF() {
+    const run = currentRun(), doc = FileKit.pdfDoc({ title: `${APP.name} methods report: ${P.name}`, producer: `${APP.name} ${APP.version}` });
+    const M = 48, PW = doc.width, PH = doc.height, W = PW - 2 * M, ACC = '#2f6fb0', MUTED = '#5f5f5a';
+    let y = 0, page = 0;
+    const newPage = () => { doc.addPage(); page++; y = M; doc.text(M, PH - 24, `${APP.name} ${APP.version} · methods report · ${P.name}`, { size: 7, color: '#8a8a85' }); doc.text(PW - M, PH - 24, `page ${page}`, { size: 7, color: '#8a8a85', align: 'right' }); };
+    const room = (h) => { if (y + h > PH - M - 10) newPage(); };
+    newPage();
+    doc.text(M, y + 14, `${APP.name} methods report`, { size: 17, bold: true }); y += 24;
+    for (const l of doc.wrap(`${P.name} · ${new Date().toLocaleString()}`, 9.5, false, W)) { doc.text(M, y + 9, l, { size: 9.5, color: MUTED }); y += 12; }
+    y += 4; doc.line(M, y, PW - M, y, { color: ACC, width: 1.2 }); y += 10;
+    const KW = 104;
+    for (const b of reportBlocks(run)) {
+      if (b.h) { room(34); y += 8; doc.text(M, y + 10, b.h, { size: 11, bold: true, color: ACC }); y += 16; }
+      else if (b.kv) {
+        const lines = doc.wrap(b.kv[1], 8.6, false, W - KW); room(lines.length * 11 + 2);
+        doc.text(M, y + 8.6, b.kv[0], { size: 8.6, bold: true, color: '#333330' });
+        for (const l of lines) { doc.text(M + KW, y + 8.6, l, { size: 8.6 }); y += 11; }
+        y += 2;
+      } else if (b.li) {
+        const lines = doc.wrap(b.li, 8.2, false, W - 12); room(lines.length * 10.4 + 2);
+        doc.text(M + 2, y + 8.2, '•', { size: 8.2, color: ACC });
+        for (const l of lines) { doc.text(M + 12, y + 8.2, l, { size: 8.2 }); y += 10.4; }
+        y += 2;
+      } else if (b.p) {
+        const lines = doc.wrap(b.p, 8.6, false, W); room(lines.length * 11);
+        for (const l of lines) { doc.text(M, y + 8.6, l, { size: 8.6 }); y += 11; }
+      }
+    }
+    if (run) {                                         // the tree, as shown, filling the rest of the page (or a new page)
+      const r = exportRender(); if (r) {
+        let boxH = PH - M - 30 - y - 26;
+        if (boxH < 240) { newPage(); boxH = PH - 2 * M - 40; }
+        const k = Math.min(W / r.width, boxH / r.height), w = r.width * k, hh = r.height * k;
+        const pic = await svgPicture(r.svg, Math.min(3000, w * 3), Math.min(3000, w * 3) * hh / w, r.theme.bg);
+        y += 10; doc.text(M, y + 9, `Figure. The ${run.label} tree as shown in ${APP.name}.`, { size: 8.6, bold: true }); y += 16;
+        doc.image(M + (W - w) / 2, y, w, hh, canvasRGB(pic.canvas));
+      }
+    }
+    return doc.blob();
+  }
+  $('exReport').onclick = quick('writing the methods report', async () => { download(fileSafe(P.name) + '_methods_report.pdf', await reportPDF()); });
+
+  // ---- results: everything in one .zip file ----
+  const RESULT_ITEMS = [   // [id, group, label, detail, available?]
+    ['seqsAll', 'Sequences', 'All sequences (FASTA)', 'every sequence in the list', () => P.seqs.length],
+    ['seqsSel', 'Sequences', 'Selected sequences (FASTA)', 'the ones used for the alignment', () => included().length],
+    ['table', 'Sequences', 'Sequence table (CSV)', 'names, lengths, accessions, organisms, groups, taxonomy, marks, checks', () => P.seqs.length],
+    ['searches', 'Searches and BLAST', 'Search and BLAST results (CSV)', 'the hits of the last searches, with identity, coverage and E-values', () => (P.searches || []).length],
+    ['aln', 'Alignment', 'Alignment (FASTA)', 'as made by MAFFT', () => P.alignment],
+    ['alnTrim', 'Alignment', 'Trimmed alignment (FASTA)', 'the columns used for the trees', () => P.alignment],
+    ['phylip', 'Alignment', 'Trimmed alignment (PHYLIP)', 'for programs that need PHYLIP', () => P.alignment],
+    ['ident', 'Alignment', 'Identity table (CSV)', 'pairwise identity of every pair', () => P.alignment && P.alignment.rows.length >= 2],
+    ['alnPic', 'Alignment', 'Alignment overview (PNG)', 'a picture of the whole alignment', () => P.alignment],
+    ['nwk', 'Trees', 'Tree on display (Newick)', 'with the names as shown', () => currentRun()],
+    ['nexus', 'Trees', 'Tree on display for FigTree (NEXUS)', 'names and clades keep their colours', () => currentRun()],
+    ['itol', 'Trees', 'Tree on display for iTOL', 'the tree and annotation files', () => currentRun()],
+    ['allTrees', 'Trees', 'All trees of this session (Newick)', '', () => P.runs.length],
+    ['logs', 'Trees', 'IQ-TREE reports and logs', '', () => P.runs.some((r) => r.report || r.log)],
+    ['fig', 'Figures and report', 'Tree figure (SVG and PNG 300 dpi)', 'with the Figure for a paper settings', () => currentRun()],
+    ['report', 'Figures and report', 'Methods report (PDF)', 'every step, setting, version and reference, with the tree', () => true],
+    ['session', 'Figures and report', 'Session file (.phylosense)', 'opens everything again in ' + APP.name, () => true],
+  ];
+  const RESULTS_KEY = APP.name + '-results';
+  function sequenceTable() {
+    const issues = seqIssues(), meta = P.meta, mh = meta ? meta.headers.slice(1) : [];
+    const rows = [['#', 'Name', 'Selected', 'Length', 'Accession', 'Organism', 'Source', 'Mark', ...mh, 'Description', 'Checks']];
+    P.seqs.forEach((s, i) => {
+      const row = meta ? metaRowOfSeq(s) : null, m = markSetOf(s.id);
+      rows.push([i + 1, s.name, s.include ? 'yes' : 'no', s.seq.replace(/[-.]/g, '').length, s.acc || '', organismOfSeq(s), sourceLabel(s), m ? m.label : '', ...mh.map((h, k) => (row ? row[k + 1] || '' : '')), s.desc || '', (issues.get(s.id) || []).join('; ')]);
+    });
+    return rows;
+  }
+  function searchTable(x) {
+    const blast = x.kind === 'blast';
+    return [['Accession', 'Protein or sequence', 'Organism', 'Taxon ID', 'Length', ...(blast ? ['Identity (%)', 'Query coverage (%)', 'E-value'] : []), 'Database'],
+      ...x.hits.map((h) => [h.acc, h.title, h.organism, h.taxid || '', h.len, ...(blast ? [h.ident != null ? h.ident.toFixed(1) : '', h.cover != null ? h.cover.toFixed(1) : '', isFinite(h.evalue) ? h.evalue : ''] : []), h.db || ''])];
+  }
+  function phylipOf(ids, rows) {
+    const used = new Set(), names = ids.map((id) => { let b = String(nameOf(id)).replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 50) || id, x = b; for (let k = 2; used.has(x); k++) x = b.slice(0, 46) + '_' + k; used.add(x); return x; });
+    const w = Math.max(...names.map((x) => x.length)) + 2;
+    return ` ${rows.length} ${rows[0].length}\n` + names.map((nm, i) => nm.padEnd(w) + rows[i]).join('\n') + '\n';
+  }
+  function openResults() {
+    const chosen = new Set(store.get(RESULTS_KEY, RESULT_ITEMS.map((x) => x[0])));
+    const groups = [...new Set(RESULT_ITEMS.map((x) => x[1]))];
+    $('zipList').innerHTML = groups.map((g) => `<fieldset><legend>${esc(g)}</legend>` + RESULT_ITEMS.filter((x) => x[1] === g).map(([id, , label, detail, ok]) => {
+      const on = !!ok();
+      return `<label class="${on ? '' : 'off'}"><input type="checkbox" data-z="${id}"${on && chosen.has(id) ? ' checked' : ''}${on ? '' : ' disabled'}><span>${esc(label)}${detail ? `<span class="zsub"> · ${esc(detail)}</span>` : ''}${on ? '' : '<span class="zsub"> · nothing yet</span>'}</span></label>`;
+    }).join('') + '</fieldset>').join('');
+    $('zipStatus').textContent = '';
+    $('zipDlg').showModal();
+  }
+  $('btnResults').onclick = openResults;
+  $('exResults').onclick = openResults;
+  $('zipClose').onclick = () => $('zipDlg').close();
+  async function resultsFiles(sel, say = () => {}) {
+    const base = fileSafe(P.name), files = [], add = (name, data) => files.push({ name, data }), a = P.alignment, run = currentRun(), inc = included();
+    const fasta = (list) => list.map((s) => '>' + s.name + (s.desc ? ' ' + s.desc : '') + '\n' + s.seq.replace(/[-.]/g, '').replace(/(.{60})/g, '$1\n').replace(/\n$/, '') + '\n').join('');
+    const nameTree = (r) => TreeKit.toNewick(r.tree, (l) => displayName(l, r)) + '\n';
+    const pad = (i) => String(i + 1).padStart(2, '0');
+    if (sel.has('seqsAll') && P.seqs.length) add('sequences/all_sequences.fasta', fasta(P.seqs));
+    if (sel.has('seqsSel') && inc.length) add('sequences/selected_sequences.fasta', fasta(inc));
+    if (sel.has('table') && P.seqs.length) add('sequences/sequence_table.csv', FileKit.csvFile(sequenceTable()));
+    if (sel.has('searches')) (P.searches || []).forEach((x, i) => add(`searches/${pad(i)}_${x.kind}_${fileSafe(x.name || '').slice(0, 40)}.csv`, FileKit.csvFile(searchTable(x))));
+    if (a) {
+      if (sel.has('aln')) add('alignment/alignment.fasta', fastaOf(a.ids, a.rows));
+      if (sel.has('alnTrim')) add('alignment/alignment_trimmed_for_trees.fasta', fastaOf(a.ids, treeInputRows()));
+      if (sel.has('phylip')) add('alignment/alignment_trimmed_for_trees.phy', phylipOf(a.ids, treeInputRows()));
+      if (sel.has('ident') && a.rows.length >= 2) { say('identity table'); const m = await identityOf(a), idx = identityOrder(a, 'tree'); add('alignment/identity_table.csv', identityCSV(m, idx, idx.map((i) => nameOf(a.ids[i])))); }
+      if (sel.has('alnPic')) { say('alignment picture'); add('alignment/alignment_overview.png', await alignmentPicture()); }
+    }
+    if (run) {
+      if (sel.has('nwk')) add(`trees/${base}_tree_shown.nwk`, nameTree(run));
+      if (sel.has('nexus')) add(`trees/${base}_tree_shown_FigTree.nex`, nexusOf(run));
+      if (sel.has('itol')) for (const f of itolFiles(run)) add('trees/iTOL/' + f.name, f.data);
+    }
+    if (sel.has('allTrees')) P.runs.forEach((r, i) => add(`trees/all_trees/${pad(i)}_${fileSafe(r.label)}.nwk`, nameTree(r)));
+    if (sel.has('logs')) P.runs.forEach((r, i) => { if (r.report) add(`trees/all_trees/${pad(i)}_${fileSafe(r.label)}_iqtree_report.txt`, r.report); if (r.log) add(`trees/all_trees/${pad(i)}_${fileSafe(r.label)}_log.txt`, r.log); });
+    if (run && sel.has('fig')) {
+      say('tree figure');
+      const f = figureSVG();
+      if (f) {
+        add(`figures/${base}_tree.svg`, xmlHead + f.svg);
+        // browsers cannot make pictures larger than about 16,000 pixels a side: a very tall tree gets a lower resolution
+        const w300 = f.wmm / 25.4 * 300, h300 = f.hmm / 25.4 * 300, over = Math.max(1, Math.max(w300, h300) / 16000, Math.sqrt(w300 * h300 / 1e8));
+        const dpi = Math.floor(300 / over), pic = await svgPicture(f.svg, f.wmm / 25.4 * dpi, f.hmm / 25.4 * dpi, f.r.theme.bg);
+        add(`figures/${base}_tree_${dpi}dpi.png`, await canvasBlob(pic.canvas));
+      }
+    }
+    if (sel.has('report')) { say('methods report'); add(`${base}_methods_report.pdf`, await reportPDF()); }
+    if (sel.has('session')) add(`${base}${SESSION_EXT}`, await sessionBlob('phylosense'));
+    add('README.txt', resultsReadme(files));
+    return files;
+  }
+  function resultsReadme(files) {
+    const what = {
+      'sequences/all_sequences.fasta': 'every sequence in the session', 'sequences/selected_sequences.fasta': 'the sequences selected for the alignment',
+      'sequences/sequence_table.csv': 'one row per sequence (opens in Excel)', 'alignment/alignment.fasta': 'the alignment as made',
+      'alignment/alignment_trimmed_for_trees.fasta': 'the columns used for the trees', 'alignment/alignment_trimmed_for_trees.phy': 'the same, in relaxed PHYLIP format',
+      'alignment/identity_table.csv': 'pairwise identity (%) = identical positions / positions where both sequences have a residue', 'alignment/alignment_overview.png': 'dark: the most common residue of the column; light: another residue; white: gap; the strip below: columns used for trees (dark) and removed (light)',
+    };
+    const lines = [`${APP.name} ${APP.version} results`, `Session: ${P.name}`, `Made: ${new Date().toLocaleString()}`, '', 'Files:'];
+    for (const f of files) lines.push(`  ${f.name}${what[f.name] ? '  –  ' + what[f.name] : f.name.endsWith('_FigTree.nex') ? '  –  open in FigTree; names and clades keep their colours' : f.name.startsWith('trees/iTOL/') && f.name.endsWith('tree.nwk') ? '  –  see trees/iTOL/README.txt' : f.name.endsWith('.pdf') ? '  –  every step, setting, program version and reference' : f.name.endsWith(SESSION_EXT) ? `  –  open it in ${APP.name} to continue` : ''}`);
+    if ((P.searches || []).length) {
+      lines.push('', 'Searches and BLAST runs:');
+      (P.searches || []).forEach((x, i) => lines.push(`  ${String(i + 1).padStart(2, '0')}  ${new Date(x.date).toLocaleString()}  ${x.text}`));
+    }
+    lines.push('', `Made with ${APP.name} (${APP.url}). The methods report lists the references to cite.`);
+    return lines.join('\r\n') + '\r\n';
+  }
+  $('zipGo').onclick = quick('making the results file', async () => {
+    const sel = new Set([...$('zipList').querySelectorAll('input[data-z]:checked')].map((c) => c.dataset.z));
+    store.set(RESULTS_KEY, [...$('zipList').querySelectorAll('input[data-z]')].filter((c) => c.checked || c.disabled && store.get(RESULTS_KEY, RESULT_ITEMS.map((x) => x[0])).includes(c.dataset.z)).map((c) => c.dataset.z));
+    if (!sel.size) { $('zipStatus').textContent = 'Choose something to include.'; return; }
+    $('zipGo').disabled = true;
+    try {
+      const files = await resultsFiles(sel, (t) => { $('zipStatus').textContent = `Making the ${t}…`; });
+      $('zipStatus').textContent = 'Packing…';
+      const blob = await FileKit.zip(files.map((f) => ({ name: `${fileSafe(P.name)}_results/${f.name}`, data: f.data })));
+      download(fileSafe(P.name) + '_results.zip', blob);
+      $('zipStatus').textContent = `${files.length} files, ${(blob.size / 1048576).toFixed(1)} MB, saved to your downloads.`;
+      logStep(P, 'results', `Results saved (${files.length} files)`); markDirty();
+    } catch (e) { $('zipStatus').textContent = 'Could not make the file: ' + e.message; }
+    finally { $('zipGo').disabled = false; }
+  });
+
+  // ---- build settings belong to each session ----
+  const BUILD_CTL = ['alnMethod', 'njModel', 'njBoot', 'ftModel', 'ftGamma', 'iqModel', 'iqBoot', 'iqSeed', 'iqCores'];
+  const DEFAULT_BUILD = { method: 'fasttree', alnMethod: 'auto', njBoot: '100', ftGamma: true, iqBoot: 'ufboot', iqSeed: '12345', iqCores: '1' };
+  let applyingBuild = false;
+  function readBuild() { return Object.assign({ method }, Object.fromEntries(BUILD_CTL.map((id) => [id, $(id).type === 'checkbox' ? $(id).checked : $(id).value]))); }
+  function applyBuild(b) {
+    if (!b) { P.build = readBuild(); return; }  // a new session, or one saved before 2.5: it starts with the settings on screen
+    b = Object.assign({}, DEFAULT_BUILD, b);
+    applyingBuild = true;
+    try {
+      const card = document.querySelector(`.method[data-m="${b.method}"]`) || document.querySelector('.method[data-m="fasttree"]'); card.click();
+      for (const id of BUILD_CTL) {
+        const el = $(id), v = b[id];
+        if (el.type === 'checkbox') el.checked = !!v;
+        else if (el.tagName === 'SELECT') { if (v != null && [...el.options].some((o) => o.value === String(v))) el.value = String(v); else el.selectedIndex = 0; }
+        else if (v != null) el.value = v;
+      }
+      coresInfo();
+    } finally { applyingBuild = false; }
+  }
+  const saveBuild = () => { if (!applyingBuild && P) { P.build = readBuild(); markDirty(); } };
+  for (const id of BUILD_CTL) $(id).addEventListener('change', saveBuild);
+  document.querySelectorAll('.method').forEach((el) => el.addEventListener('click', saveBuild));
+
+  // ---- a Windows notification when a long job ends while PhyloSense is not in front ----
+  const NOTIFY_KEY = APP.name + '-notify';
+  const canNotify = () => typeof Notification === 'function';
+  function notifyDone(j) {
+    if (!canNotify() || Notification.permission !== 'granted' || !store.get(NOTIFY_KEY, false)) return;
+    if (j.endAt - j.t0 < 15000 || (!document.hidden && document.hasFocus())) return;
+    setTimeout(() => {                         // the status line is written just after the job ends
+      const t = jpStatus(j.S, j.status) || 'Finished', bad = /did not|not work|failed|error|stopped|could not|no hits/i.test(t);
+      try {
+        const n = new Notification(`${APP.name}: ${j.end} ${bad ? 'ended' : 'finished'}`, { body: `${projOf(j.S).name}: ${t}`, tag: j.key });
+        n.onclick = () => { window.focus(); if (sessions.includes(j.S) && (j.S === cur || switchSession(j.S)) && j.page) showTab(j.page); n.close(); };
+      } catch (e) { /* notifications not possible here */ }
+    }, 700);
+  }
+  $('jpNotify').onchange = async () => {
+    if (!$('jpNotify').checked) { store.set(NOTIFY_KEY, false); return; }
+    let perm = canNotify() ? Notification.permission : 'denied';
+    if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; } }
+    if (perm !== 'granted') {
+      $('jpNotify').checked = false; store.set(NOTIFY_KEY, false);
+      toast(location.protocol === 'file:' ? 'The browser does not allow notifications for a page opened from a file. They work in the installed app (from the web site).' : 'Notifications are blocked for this page; allow them in the browser’s site settings (the icon left of the address).', 7000);
+      return;
+    }
+    store.set(NOTIFY_KEY, true);
+    toast('You will get a Windows notification when a job of more than 15 seconds ends while ' + APP.name + ' is not in front.', 5000);
+  };
 
   // ===================== 11. tabs and start-up =====================
   function setStep(tab, cls, info, pct) {
@@ -3105,5 +4167,6 @@
     if ('serviceWorker' in navigator) exists('sw.js').then((ok) => { if (ok) navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
 
-  window.__app = { get project() { return P; }, get sessions() { return sessions.map((S) => ({ id: S.id, name: projOf(S).name, current: S === cur, dirty: S === cur ? dirty : S.dirty, busy: sessionBusy(S), fileKind: S.fileKind })); }, engines, showTab, TreeKit };
+  window.__app = { get project() { return P; }, get sessions() { return sessions.map((S) => ({ id: S.id, name: projOf(S).name, current: S === cur, dirty: S === cur ? dirty : S.dirty, busy: sessionBusy(S), fileKind: S.fileKind })); }, engines, showTab, TreeKit,
+    CompareKit, FileKit, reportPDF, resultsFiles, nexusOf, itolFiles, notifyDone, get lastCompare() { return lastCompare; }, get current() { return cur; } };
 })();

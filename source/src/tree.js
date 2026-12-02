@@ -231,6 +231,7 @@
    *   highlight(leaf) -> bool, legend [{label,color}], legendTitle,
    *   columns [{type:'strip'|'bar'|'heat'|'aln', title, color(leaf), value(leaf), seq(leaf), cell(ch,i), ruler, width, legend}],
    *   bands (default true: coloured clades get a shaded band), title, scaleBar (default true),
+   *   markOf(leaf) -> { shape: 'star'|'circle'|'square'|'triangle'|'diamond', color } (a symbol at the tip), boldOf(leaf) -> bool,
    *   interactive (default true: hit areas and data-k attributes for clicks).
    * Every clickable element carries data-k = index of its node in `index`.
    */
@@ -287,6 +288,10 @@
     const cladeOnBranches = styleName !== 'publication' || !bandsOn;
     const branchCol = (n) => (cladeOnBranches && nodeColor.get(n)) || groupCol.get(n) || th.ink;
     const labelCol = (n) => n.labelColor || (opts.tipColor && !n.collapsed && opts.tipColor(n)) || (n.collapsed ? nodeColor.get(n) : null) || th.ink;
+    const markOf = (n) => (opts.markOf && !n.collapsed ? opts.markOf(n) : null);
+    const boldAttr = (n, hl) => (hl || (opts.boldOf && !n.collapsed && opts.boldOf(n)) ? ' font-weight="700"' : '');
+    const markR = Math.max(2.6, fs * 0.36);
+    const tipMark = (n, x, y) => { const m = markOf(n); if (m) out.push(shapeSVG(m.shape, x, y, markR, m.color || th.ink, th.bg) .replace('<path ', '<path class="mark" ')); };
     // ---- support marks ----
     if (tree.children.length === 2 && tree.children[0].support != null && tree.children[0].support === tree.children[1].support) tree.children[1]._skipSup = true;
     const dotR = Math.max(2.2, fs * 0.24);
@@ -356,8 +361,12 @@
     // long legend entries (such as Pfam domain names) are wrapped onto several lines, so the legend stays narrow
     for (const b of blocks) { b.titleLines = b.title ? wrapWords(b.title, LEGEND_CHARS) : []; for (const it of b.items || []) it.lines = wrapWords(it.label, LEGEND_CHARS); }
     const blockText = (b) => [...b.titleLines, ...(b.items || []).flatMap((i) => i.lines.map((l) => l + '   ')), b.dots ? `≥ ${sMid} and < ${sMin}   ` : '', b.gradient ? `${fmtNum(b.gradient[0])} – ${fmtNum(b.gradient[1])}   ` : ''];
-    const legendW = blocks.length ? 26 + Math.max(...blocks.flatMap(blockText).map((t) => String(t).length)) * charW : 0;
-    const legendH = blocks.reduce((h, b) => h + (b.title ? fs * 0.4 + (b.titleLines.length - 1) * fs * 1.2 : 0) + (b.items ? b.items.reduce((a, it) => a + fs * 1.45 + (it.lines.length - 1) * fs * 1.15, 0) : 0) + (b.dots ? fs * 2.9 : 0) + (b.gradient ? fs * 2.2 : 0) + fs * 2, 0);
+    const blockW = (b) => 26 + Math.max(...blockText(b).map((t) => String(t).length)) * charW;
+    const blockH = (b) => (b.title ? fs * 0.4 + (b.titleLines.length - 1) * fs * 1.2 : 0) + (b.items ? b.items.reduce((a, it) => a + fs * 1.45 + (it.lines.length - 1) * fs * 1.15, 0) : 0) + (b.dots ? fs * 2.9 : 0) + (b.gradient ? fs * 2.2 : 0) + fs * 2;
+    // legendBelow: the legend goes under the drawing (blocks side by side), so the tree keeps the whole width
+    const below = !!opts.legendBelow;
+    let legendW = blocks.length && !below ? 26 + Math.max(...blocks.flatMap(blockText).map((t) => String(t).length)) * charW : 0;
+    let legendH = below ? 0 : blocks.reduce((h, b) => h + (b.title ? fs * 0.4 + (b.titleLines.length - 1) * fs * 1.2 : 0) + (b.items ? b.items.reduce((a, it) => a + fs * 1.45 + (it.lines.length - 1) * fs * 1.15, 0) : 0) + (b.dots ? fs * 2.9 : 0) + (b.gradient ? fs * 2.2 : 0) + fs * 2, 0);
     const titleH = opts.title ? fs * 2.1 : 0;
     let W, H, cx = 0, cy = 0, R0 = 0, dense = false;
     const P = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
@@ -510,10 +519,13 @@
           const hl = opts.highlight && !n.collapsed && opts.highlight(n);
           if (showNames || n.collapsed) {
             const [lx, ly] = P(labR(n), n._a);
-            out.push(`<text x="${PT(lx)}" y="${PT(ly)}" font-size="${PT(fsC)}" fill="${labelCol(n)}" dominant-baseline="central" text-anchor="${flip ? 'end' : 'start'}" transform="rotate(${PT(flip ? deg + 180 : deg)} ${PT(lx)} ${PT(ly)})" class="tip${hl ? ' hl' : ''}"${kAttr(n)}${hl ? ' font-weight="700"' : ''}>${labelSVG(tipText(n), italic && !n.collapsed)}</text>`);
+            out.push(`<text x="${PT(lx)}" y="${PT(ly)}" font-size="${PT(fsC)}" fill="${labelCol(n)}" dominant-baseline="central" text-anchor="${flip ? 'end' : 'start'}" transform="rotate(${PT(flip ? deg + 180 : deg)} ${PT(lx)} ${PT(ly)})" class="tip${hl ? ' hl' : ''}"${kAttr(n)}${boldAttr(n, hl)}>${labelSVG(tipText(n), italic && !n.collapsed)}</text>`);
+            const [mx, my] = P(rr, n._a); tipMark(n, mx, my);
           } else {
             const [tx, ty] = P(rr, n._a);
-            out.push(`<circle cx="${PT(tx)}" cy="${PT(ty)}" r="${hl ? 4 : 1.6}" fill="${hl ? '#E69F00' : labelCol(n)}" class="tipdot"/><circle cx="${PT(tx)}" cy="${PT(ty)}" r="5" fill="transparent" class="hit tiphit"${kAttr(n)}/>`);
+            if (markOf(n)) tipMark(n, tx, ty);
+            else out.push(`<circle cx="${PT(tx)}" cy="${PT(ty)}" r="${hl ? 4 : 1.6}" fill="${hl ? '#E69F00' : labelCol(n)}" class="tipdot"/>`);
+            out.push(`<circle cx="${PT(tx)}" cy="${PT(ty)}" r="5" fill="transparent" class="hit tiphit"${kAttr(n)}/>`);
           }
         }
       })(tree);
@@ -558,7 +570,7 @@
       }
       if (scaleOn) scaleBar(out, 20, H - 16, R0 / maxDepth, fs, th);
       if (dense && supMode === 'numbers' && opts.showLegend !== false) blocks.push({ title: 'Support', dots: true });
-      if (blocks.length) drawLegendBlocks(out, cx + ext.R + 10, 14 + titleH + fs, blocks, fs, th, sMin, sMid, fmtNum);
+      if (blocks.length && !below) drawLegendBlocks(out, cx + ext.R + 10, 14 + titleH + fs, blocks, fs, th, sMin, sMid, fmtNum);
     } else if (layout === 'unrooted') {
       // equal-angle layout: every clade gets a slice of the circle proportional to its size
       const vis = (n) => (!n.children.length || n.collapsed ? 1 : n.children.reduce((a, c) => a + vis(c), 0));
@@ -672,12 +684,16 @@
           const hl = opts.highlight && !n.collapsed && opts.highlight(n);
           if (showNames || n.collapsed) {
             if (q.lead) out.push(`<path d="M${PT(ox + q.tx)} ${PT(oy + q.ty)}L${PT(lx - 2 * Math.cos(q.a))} ${PT(ly - 2 * Math.sin(q.a))}" stroke="${th.leader}" stroke-width="0.8" stroke-dasharray="1 2.5" class="lead"/>`);
-            out.push(`<text x="${PT(lx)}" y="${PT(ly)}" font-size="${PT(fsU)}" fill="${labelCol(n)}" dominant-baseline="central" text-anchor="${flip ? 'end' : 'start'}" transform="rotate(${PT(flip ? deg + 180 : deg)} ${PT(lx)} ${PT(ly)})" class="tip${hl ? ' hl' : ''}"${kAttr(n)}${hl ? ' font-weight="700"' : ''}>${labelSVG(tipText(n), italic && !n.collapsed)}</text>`);
-          } else out.push(`<circle cx="${PT(x)}" cy="${PT(y)}" r="${hl ? 4 : 2}" fill="${hl ? '#E69F00' : labelCol(n)}" class="tipdot"/><circle cx="${PT(x)}" cy="${PT(y)}" r="5" fill="transparent" class="hit tiphit"${kAttr(n)}/>`);
+            out.push(`<text x="${PT(lx)}" y="${PT(ly)}" font-size="${PT(fsU)}" fill="${labelCol(n)}" dominant-baseline="central" text-anchor="${flip ? 'end' : 'start'}" transform="rotate(${PT(flip ? deg + 180 : deg)} ${PT(lx)} ${PT(ly)})" class="tip${hl ? ' hl' : ''}"${kAttr(n)}${boldAttr(n, hl)}>${labelSVG(tipText(n), italic && !n.collapsed)}</text>`);
+            tipMark(n, x, y);
+          } else {
+            if (markOf(n)) tipMark(n, x, y); else out.push(`<circle cx="${PT(x)}" cy="${PT(y)}" r="${hl ? 4 : 2}" fill="${hl ? '#E69F00' : labelCol(n)}" class="tipdot"/>`);
+            out.push(`<circle cx="${PT(x)}" cy="${PT(y)}" r="5" fill="transparent" class="hit tiphit"${kAttr(n)}/>`);
+          }
         }
       })(tree);
       if (phylo && opts.scaleBar !== false) scaleBar(out, 20, H - 14, sc, fs, th);
-      if (blocks.length) drawLegendBlocks(out, W - legendW - 6, 14 + titleH + fs, blocks, fs, th, sMin, sMid, fmtNum);
+      if (blocks.length && !below) drawLegendBlocks(out, W - legendW - 6, 14 + titleH + fs, blocks, fs, th, sMin, sMid, fmtNum);
     } else {
       // ---- rectangular ----
       const rowH = Math.max(fs * 1.45, 10);
@@ -734,13 +750,15 @@
           const lx = opts.align ? labelX0 : xe + 6;
           if (!showNames && !n.collapsed) {
             const hl = opts.highlight && opts.highlight(n);
-            out.push(`<circle cx="${PT(xe)}" cy="${PT(y)}" r="${hl ? 4 : 1.8}" fill="${hl ? '#E69F00' : labelCol(n)}" class="tipdot"/>`);
+            if (markOf(n)) tipMark(n, xe, y);
+            else out.push(`<circle cx="${PT(xe)}" cy="${PT(y)}" r="${hl ? 4 : 1.8}" fill="${hl ? '#E69F00' : labelCol(n)}" class="tipdot"/>`);
             return;
           }
           if (opts.align && labelX0 - 4 > xe + 4) out.push(`<path d="M${PT(xe + 3)} ${PT(y)}H${PT(labelX0 - 3)}" stroke="${th.leader}" stroke-width="0.8" stroke-dasharray="1 2.5" class="lead"/>`);
           const txt = tipText(n), hl = opts.highlight && !n.collapsed && opts.highlight(n);
           if (hl) out.push(`<rect x="${PT(lx - 3)}" y="${PT(y - rowH / 2 + 1)}" width="${PT(String(txt).length * charW + 6)}" height="${PT(rowH - 2)}" fill="${th.hl}" rx="3"/>`);
-          out.push(`<text x="${PT(lx)}" y="${PT(y)}" font-size="${fs}" fill="${labelCol(n)}" dominant-baseline="central" class="tip${hl ? ' hl' : ''}"${kAttr(n)}${hl ? ' font-weight="700"' : ''}>${labelSVG(txt, italic && !n.collapsed)}</text>`);
+          out.push(`<text x="${PT(lx)}" y="${PT(y)}" font-size="${fs}" fill="${labelCol(n)}" dominant-baseline="central" class="tip${hl ? ' hl' : ''}"${kAttr(n)}${boldAttr(n, hl)}>${labelSVG(txt, italic && !n.collapsed)}</text>`);
+          tipMark(n, xe, y);
         }
       })(tree);
       // data columns
@@ -793,7 +811,20 @@
         out.push(`<text x="${PT(m.nx)}" y="${PT(m.ly)}" font-size="${fs}" fill="${th.ink}" dominant-baseline="central" class="brkl">${esc(m.n.cladeLabel)}</text>`);
       }
       if (scaleOn) scaleBar(out, padL, H - 16, plotW / maxDepth, fs, th);
-      if (blocks.length) drawLegendBlocks(out, W - legendW, padT + fs * 0.4, blocks, fs, th, sMin, sMid, fmtNum);
+      if (blocks.length && !below) drawLegendBlocks(out, W - legendW, padT + fs * 0.4, blocks, fs, th, sMin, sMid, fmtNum);
+    }
+    if (below && blocks.length) {               // the legend under the drawing: blocks side by side, a new row when the width is used up
+      const maxW = Math.max(W, opts.width || 0) - 6;
+      let x = 10, y = H + fs * 0.6, rowHt = 0;
+      for (const b of blocks) {
+        b.titleLines = b.titleLines || (b.title ? wrapWords(b.title, LEGEND_CHARS) : []);
+        for (const it of b.items || []) it.lines = it.lines || wrapWords(it.label, LEGEND_CHARS);
+        const w = blockW(b), h = blockH(b);
+        if (x > 10 && x + w > maxW) { x = 10; y += rowHt; rowHt = 0; }
+        drawLegendBlocks(out, x, y + fs, [b], fs, th, sMin, sMid, fmtNum);
+        x += w + fs * 1.5; rowHt = Math.max(rowHt, h);
+      }
+      H = y + rowHt;
     }
     const pathToRoot = makePathToRoot(layout, geo, parent, cx, cy, curved);
     for (const n of allNodes(tree)) { delete n._d; delete n._lv; delete n._a; delete n._a0; delete n._a1; delete n._y; delete n._t0; delete n._t1; delete n._cd; delete n._skipSup; delete n._x; delete n._y2; }
@@ -853,6 +884,19 @@
     if (cur || !lines.length) lines.push(cur);
     return lines;
   }
+  // a symbol centred on (x, y) with "radius" r, outlined in the background colour so it stands out on branches and bands
+  function shapeSVG(shape, x, y, r, color, bg) {
+    let d;
+    if (shape === 'square') d = `M${PT(x - r * 0.85)} ${PT(y - r * 0.85)}h${PT(r * 1.7)}v${PT(r * 1.7)}h${PT(-r * 1.7)}Z`;
+    else if (shape === 'triangle') d = `M${PT(x)} ${PT(y - r * 1.05)}L${PT(x + r * 1.05)} ${PT(y + r * 0.8)}L${PT(x - r * 1.05)} ${PT(y + r * 0.8)}Z`;
+    else if (shape === 'diamond') d = `M${PT(x)} ${PT(y - r * 1.15)}L${PT(x + r * 1.0)} ${PT(y)}L${PT(x)} ${PT(y + r * 1.15)}L${PT(x - r * 1.0)} ${PT(y)}Z`;
+    else if (shape === 'star') {
+      const pts = [];
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.55 : r * 1.25; pts.push(`${PT(x + rr * Math.cos(a))} ${PT(y + rr * Math.sin(a))}`); }
+      d = 'M' + pts.join('L') + 'Z';
+    } else d = `M${PT(x - r)} ${PT(y)}a${PT(r)} ${PT(r)} 0 1 0 ${PT(2 * r)} 0a${PT(r)} ${PT(r)} 0 1 0 ${PT(-2 * r)} 0Z`;   // circle
+    return `<path d="${d}" fill="${color}" stroke="${bg}" stroke-width="0.8" stroke-linejoin="round"/>`;
+  }
   function drawLegendBlocks(out, x, y, blocks, fs, th, sMin, sMid, fmtNum) {
     let yy = y;
     for (const b of blocks) {
@@ -862,8 +906,9 @@
       }
       for (const it of b.items || []) {
         yy += fs * 1.45;
-        out.push(`<rect x="${PT(x)}" y="${PT(yy - fs * 0.75)}" width="${PT(fs * 0.9)}" height="${PT(fs * 0.9)}" rx="2" fill="${it.color}"/>`);
-        (it.lines || [it.label]).forEach((t, i) => { if (i) yy += fs * 1.15; out.push(`<text x="${PT(x + fs * 1.3)}" y="${PT(yy - fs * 0.3)}" font-size="${fs}" fill="${th.ink}" dominant-baseline="central">${esc(t)}</text>`); });
+        if (it.shape) out.push(shapeSVG(it.shape, x + fs * 0.45, yy - fs * 0.3, Math.max(2.6, fs * 0.36), it.color, th.bg));
+        else out.push(`<rect x="${PT(x)}" y="${PT(yy - fs * 0.75)}" width="${PT(fs * 0.9)}" height="${PT(fs * 0.9)}" rx="2" fill="${it.color}"/>`);
+        (it.lines || [it.label]).forEach((t, i) => { if (i) yy += fs * 1.15; out.push(`<text x="${PT(x + fs * 1.3)}" y="${PT(yy - fs * 0.3)}" font-size="${fs}" fill="${th.ink}" dominant-baseline="central"${it.bold ? ' font-weight="700"' : ''}>${esc(t)}</text>`); });
       }
       if (b.dots) {
         const r = Math.max(2.2, fs * 0.24);
@@ -924,7 +969,7 @@
   }
 
   const api = { parseNewick, toNewick, reroot, midpointRoot, ladderize, leaves, leafCount, allNodes, parentMap, clone,
-    supportScale, supportValue, render, thumbnail, contract, italicParts };
+    supportScale, supportValue, render, thumbnail, contract, italicParts, shapeSVG };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TreeKit = api;
 })(typeof self !== 'undefined' ? self : this);

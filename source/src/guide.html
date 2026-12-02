@@ -90,6 +90,7 @@
 <li><strong>Hide</strong> turns the notice into a small button at the bottom right that keeps counting; click it to see the notice again. A new job brings the large notice back.</li>
 </ul>
 <p>When a job ends, the notice shows how it ended (a green tick, or an orange mark when it stopped or failed) for a few seconds, then shrinks to the small button and disappears. Click anywhere else to close it at once.</p>
+<p><strong>Windows notifications.</strong> Tick <em>Tell me with a Windows notification…</em> in the notice, and PhyloSense shows a Windows notification when a job of more than 15 seconds ends while you are working in another window. Click the notification to go back to that session and page. The browser asks for your permission the first time. Browsers do not allow notifications for a page opened from a file, so this works in the installed app and on the web site (neyraz.github.io/PhyloSense), not in a downloaded <code>PhyloSense.html</code>.</p>
 <h2 id="g-step-1-add-sequences">Step 1: Add sequences</h2>
 <h3 id="g-ways-to-add-sequences">Ways to add sequences</h3>
 <ul>
@@ -154,7 +155,7 @@
 <li><strong>Same name</strong> as another sequence.</li>
 <li>Fewer than 4 sequences cannot make a meaningful tree.</li>
 </ul>
-<p>Untick a sequence to leave it out without deleting it.</p>
+<p>Untick a sequence to leave it out without deleting it. <em>Remove near-duplicates…</em> also groups sequences that are almost identical (see below).</p>
 <h3 id="g-groups-and-taxonomy">Groups and taxonomy</h3>
 <p>Colouring sequences by group (genus, phylum, host, protein class…) makes trees much easier to read. There are two ways.</p>
 <p><strong>Get taxonomy</strong> looks up the organism and its lineage (domain, phylum, class, order, family, genus, species) for every sequence:</p>
@@ -171,6 +172,35 @@ PBP1B_Ecoli_P02919,PBP1B,Gammaproteobacteria,8
 PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 </code></pre>
 <p>Groups get the same colour everywhere: in the sequence table, the alignment and the tree. Columns with numbers can be shown next to the tree as bars or heatmaps.</p>
+<h3 id="g-filtering-sequences">Filtering sequences</h3>
+<p><strong>Filter sequences</strong> (left panel of the Sequences page) finds sequences by what is known about them, then keeps them, leaves them out or removes them. Click <strong>Add a rule</strong>. A rule has three parts: <em>what to look at</em>, <em>how to compare</em> and a <em>value</em>.</p>
+<ul>
+<li><strong>Taxonomy and groups</strong>: every column of your groups table, including <em>Domain, Phylum, Class, Order, Family, Genus</em> and <em>Species</em> after <em>Get taxonomy</em>. For example <em>Phylum is Pseudomonadota</em>, or <em>Genus is not Streptococcus</em>.</li>
+<li><strong>Organism, Name, Description, Accession</strong> and <strong>Source</strong> (Pasted, File, UniProt, NCBI, BLAST query, Example): <em>is</em>, <em>is not</em>, <em>contains</em>, <em>does not contain</em>, <em>starts with</em>, <em>is empty</em> or <em>is not empty</em>. Capital letters do not matter. The value box suggests the values found in your sequences, with the number of sequences for each.</li>
+<li><strong>Length</strong> (without gaps): <em>at least</em>, <em>at most</em>, <em>exactly</em> or <em>not</em> a number.</li>
+<li><strong>Checks</strong>: <em>has</em> or <em>does not have</em> a problem from the <em>Checks</em> column (any problem, identical to another, short, unusual letters, a stop inside, the same name, length not ×3).</li>
+<li><strong>Mark</strong>: marked or not with a given mark (see <em>Marking sequences of interest</em>).</li>
+</ul>
+<p>With several rules, choose <strong>all rules must match</strong> or <strong>any rule may match</strong>. The line below counts the matching sequences, and <strong>Show only matching rows</strong> hides the others in the table. Nothing changes until you choose what to do with the matching sequences:</p>
+<ul>
+<li><strong>Keep only these</strong>: tick them and untick all others.</li>
+<li><strong>Leave these out</strong>: untick them. They stay in the list but are not aligned.</li>
+<li><strong>Select these</strong>: tick them; the others stay as they are.</li>
+<li><strong>Mark these…</strong>: give them a mark, shown in the table and in the tree.</li>
+<li><strong>Remove these</strong>: delete them from the list (PhyloSense asks first).</li>
+</ul>
+<p>The rules are kept with the session. Each action is written in the list of steps with its rules, for example <em>Filter (Phylum is “Bacillota”): removed 5 sequences</em>.</p>
+<h3 id="g-near-duplicates">Near-duplicates</h3>
+<p>Large data sets often contain many almost identical sequences: strains of one species, or one protein deposited several times. They make the tree slower and crowded but add little information. <strong>Remove near-duplicates…</strong> (<em>Select and clean up</em>) puts sequences that are at least as identical as you choose (100, 99, 98, 95, 90, 80 or 70% for proteins; DNA also offers 97 and 85%) into groups and keeps one sequence of each group.</p>
+<ul>
+<li><strong>Identity</strong> is counted as in CD-HIT: identical residues divided by the length of the shorter sequence, after the two are aligned with free end gaps. A fragment that matches part of a longer sequence therefore counts as a near-duplicate of it. At 100%, only identical sequences and sequences contained in a longer one are grouped.</li>
+<li><strong>Keep in each group</strong>: the longest sequence, or the first one in the list. Marked sequences and your BLAST query are always kept, each in a group of its own.</li>
+<li><strong>Only the selected sequences</strong> compares only the ticked ones.</li>
+</ul>
+<p><strong>Find near-duplicates</strong> lists the groups: the sequence that is kept and the ones that would go, with their identity to it. Then <strong>Leave them out</strong> (untick them) or <strong>Remove them</strong>. The threshold, the rule used and the numbers are written in the list of steps.</p>
+<h3 id="g-undo-and-the-list-of-steps">Undo and the list of steps</h3>
+<p><strong>Undo</strong> (<em>Select and clean up</em>) reverses the last change made to the list by a filter, near-duplicates, <em>Remove unselected</em>, <em>Remove duplicates</em>, <em>Remove all</em>, or <em>Leave out</em> in the tree menu. Removed sequences come back and the ticks it changed are set back; sequences you added afterwards stay. Up to ten changes can be undone, one after the other.</p>
+<p>Each session keeps a <strong>list of steps</strong>: the sequences you added (examples, files, pasted, fetched), searches and BLAST runs with their settings, the hits you added, taxonomy look-ups, groups tables, filters and near-duplicates. The list goes into the methods report (see <em>Figures and export</em>), so the way the data set was made can be described exactly. An undone step leaves the list.</p>
 <h2 id="g-step-2-align">Step 2: Align</h2>
 <p>An alignment puts the sequences in rows so that each <strong>column</strong> holds positions that descend from the same ancestral position (homologous positions). Every tree method compares sequences column by column, so a good alignment is the foundation of a good tree.</p>
 <h3 id="g-alignment-methods-mafft">Alignment methods (MAFFT)</h3>
@@ -269,6 +299,7 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 <h3 id="g-open-a-tree-made-elsewhere">Open a tree made elsewhere</h3>
 <p><strong>Open a tree file…</strong> (on the Home screen, and under <em>Build a tree</em> on the Tree page), or dropping the file on the page, opens trees made by other programs: Newick files (<code>.nwk</code>, <code>.newick</code>, <code>.tree</code>, <code>.tre</code>, IQ-TREE's <code>.treefile</code>, <code>.txt</code>), also with several trees in one file, and Nexus files (<code>.nex</code>, <code>.nexus</code>) with or without a translate table. Each tree becomes a card in <em>Your trees</em>; root, colour, collapse, label and export it like any other tree. Support values written at the nodes are kept. <em>Get taxonomy</em>, groups tables and colouring by group work with the tip names (for example names that contain a UniProt or NCBI accession, or <em>Genus_species</em>). Ancestral residues need the alignment, so they are not available for opened trees.</p>
 <h3 id="g-your-trees">Your trees</h3>
+<p><strong>Settings stay with the session.</strong> The tree method with its settings, and the alignment method, are saved with each session: switching tabs shows the settings of that session, and a new session starts with the settings on screen.</p>
 <p><strong>Your trees.</strong> Every tree you build is kept in the <em>Your trees</em> gallery with its method, model, support type, log-likelihood and run time. Click a card to show that tree; download its Newick file or the full IQ-TREE report from the card. <strong>Run details</strong> under the tree gives the methods text for your paper (program versions, alignment method, trimming, model and support).</p>
 <h2 id="g-reading-and-interpreting-a-tree">Reading and interpreting a tree</h2>
 <h3 id="g-parts-of-a-tree">Parts of a tree</h3>
@@ -382,7 +413,17 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 <li><strong>Colour clades by group</strong> colours every largest clade whose sequences all belong to one group and names the biggest clade of each group. If all sequences share a higher group (for example the domain <em>Bacteria</em>), that name is written under the root of the half circle.</li>
 <li><strong>Clade names are kept apart.</strong> In the circular and half-circle layouts the names are written outside their coloured arcs. When small neighbouring clades leave too little room, their names move apart along the ring and a thin line joins each name to its arc; if the ring is very crowded, a name moves one line further out. In the rectangular layout, names that would touch are spread up and down. A named clade inside another named clade gets its own arc or bracket, one step further out.</li>
 <li><strong>Click a node</strong> to colour a clade, name it, collapse it into a triangle, swap its branches or root the tree there. Click the root to <em>Name the root</em>. Click a name to colour that name.</li>
+<li><strong>Collapse clades by group</strong> (shown when there is a groups table) folds every largest clade whose sequences all belong to one group into a triangle named after the group, with the number of sequences, for example <em>Rhizobium (45)</em>. It uses the column chosen in <em>Colour by</em>. Click a triangle to open it again; <strong>Expand all</strong> opens them all.</li>
+<li><strong>Open this clade in a new session</strong> (click a node) copies the sequences of that clade into a new session tab, with their part of the alignment (columns that are gaps in all of them are removed), the clade as a ready-made tree, and the groups table, marks and settings. Use it to look at one group more closely, or to rebuild its tree with more care.</li>
+<li><strong>Leave out of the next alignment</strong> (click a name or a node) unticks those sequences on the Sequences page; align again to make a tree without them. <strong>Remove from this tree</strong> removes them from the tree shown only; the alignment and the other trees keep them.</li>
 <li><strong>Remove clade colours</strong> clears all clade colours and names. <strong>Undo</strong> reverses any tree edit.</li>
+</ul>
+<h3 id="g-marking-sequences-of-interest">Marking sequences of interest</h3>
+<p>Marks make your own sequences, type strains or reference proteins easy to find:</p>
+<ul>
+<li>Click a name, or a node to mark all sequences of a clade, and choose a symbol in the <em>Mark</em> row of the menu. <strong>+</strong> makes a new kind of mark, for example <em>This study</em>. You can also mark all sequences that match a filter (<em>Mark these…</em>).</li>
+<li><strong>Marked sequences</strong> (Tree page) lists your marks: change the symbol (star, circle, square, triangle or diamond), the colour and the name shown in the legend, make the names of marked sequences <strong>bold</strong> (<em>B</em>), or delete a mark.</li>
+<li>Marked sequences have a symbol at their tip (also when names are hidden) and in the sequence table, and get their own legend entry. They are always kept when you remove near-duplicates, and the iTOL files include them.</li>
 </ul>
 <h3 id="g-data-next-to-the-tree">Data next to the tree</h3>
 <ul>
@@ -404,12 +445,42 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 </ol>
 <p>The colour gives the confidence: dark when the probability is at least 0.95 at every chosen position, orange for 0.70–0.95, red below 0.70. Hover a node to see the most likely residue at each position with its probability, and the second most likely one when the first is below 0.95. <strong>Download CSV</strong> saves the table for all nodes.</p>
 <p>How to read it: the reconstruction depends on the tree and the model. Probabilities below about 0.7 mean that two or more residues are nearly equally likely, often at variable positions or deep nodes. Which node is the common ancestor of all depends on the root, so place the root with an outgroup when the deep ancestors matter. Gaps count as missing data, so a node can show a residue at a position where some of its descendants have a gap.</p>
+<h2 id="g-comparing-two-trees">Comparing two trees</h2>
+<p>Do FastTree and IQ-TREE agree? Does a gene tree follow the species tree? <strong>Compare two trees…</strong> (Tree page, <em>Compare and tables</em>) draws a <strong>tanglegram</strong>: the two trees face to face, with lines joining the same sequence, or the same organism, in both.</p>
+<ul>
+<li><strong>Left tree</strong> and <strong>Right tree</strong> can be any tree of any open session, so you can compare the trees of two genes kept in two sessions.</li>
+<li><strong>Join</strong>: <em>the same sequences (names)</em> joins tips with the same name. <em>The same organisms</em> joins tips from the same species (known from <em>Get taxonomy</em>, from a groups table with an <em>Organism</em> column, or from a name that starts with <em>Genus species</em>); use it to compare trees of two different genes.</li>
+<li><strong>Turn branches to reduce crossing lines</strong> rotates branches in both trees so that fewer lines cross. Rotating a branch does not change a tree. The number of crossing lines before and after is shown; the lines that still cross mark where the trees disagree.</li>
+<li><strong>Branch lengths</strong>, <strong>Names</strong> and <strong>Colour the lines by group</strong> change the drawing. Save it as SVG or PNG (300 dpi), or add it to a multi-panel figure.</li>
+</ul>
+<p>The <strong>Robinson–Foulds distance</strong> is the number of groupings (splits: the two sets of tips that one branch separates) found in only one of the two trees. 0 means the same branching order; the largest possible value is 2 × (number of tips − 3), shown with the percentage of it reached. PhyloSense compares the trees unrooted and uses only the tips found exactly once in both trees. Branch lengths and support values are not used, so check the support of the branches that differ: a difference in a poorly supported part of a tree means less than one in a well-supported part.</p>
+<h2 id="g-identity-table">Identity table</h2>
+<p>The <strong>identity table</strong> (Tree page, <em>Compare and tables</em>; Alignment page, <em>Download</em>) shows the percentage of identical residues for every pair of aligned sequences as a heatmap: the darker the cell, the more identical the pair.</p>
+<ul>
+<li>Identity = identical positions ÷ positions where both sequences have a residue (positions with a gap in either sequence are left out).</li>
+<li><strong>Order</strong>: like the tree shown, so that clades appear as dark blocks along the diagonal, or as in the alignment.</li>
+<li><strong>Colours from</strong> the lowest identity (rounded down to 5%), or from 0, 50 or 70%. <strong>Numbers</strong> writes the values in the cells when they fit. Pairs that share no aligned position are grey.</li>
+<li>The line above the table gives the lowest, highest and mean identity between pairs. <strong>CSV</strong> (opens in Excel), <strong>SVG</strong> and <strong>PNG</strong> (300 dpi) save the table.</li>
+</ul>
 <h2 id="g-figures-and-export">Figures and export</h2>
 <p><strong>Figure for a paper…</strong> (in <em>Export and styles</em>) prepares a publication figure. Choose the width (one journal column 85 mm, 1.5 columns 120 mm, two columns 175 mm, or custom), the font and the text size in points, and whether to show the legend and the scale bar. The preview shows the result at that size. Save as <strong>SVG</strong> (editable in Inkscape, Illustrator or Affinity Designer), <strong>PDF</strong>, or <strong>PNG</strong> at 300 or 600 dpi. The figure follows the tree view (layout, style, colours, support marks, data columns and the alignment window).</p>
 <p>Other exports: <strong>SVG</strong> and <strong>PNG</strong> of the current view, <strong>Print / PDF</strong>, and <strong>Newick</strong> (the tree as text with your names, for iTOL, FigTree, R or Python). The alignment page downloads the full and the trimmed alignment as FASTA.</p>
+<p><strong>Multi-panel figure…</strong> puts two to four panels in one figure with panel letters: any trees of the session, the identity table (in tree order) and the last tree comparison. Choose the arrangement (side by side, one above the other, or 2 × 2), the width (85, 120 or 175 mm), the letters (A, a, (a) or none), the font, the text size and whether to show legends (each tree's legend goes under it). The line under the preview tells you when a panel had to be shrunk to fit its space, which makes its text smaller than the size chosen; a wider figure or another arrangement avoids that. Save as SVG, PDF, or PNG at 300 or 600 dpi.</p>
+<p><strong>FigTree (NEXUS)</strong> saves the tree shown with its colours for FigTree: coloured names (your own colours or the group colours), coloured clades (as branch colours), and clade names and support values as node attributes.</p>
+<p><strong>iTOL files</strong> saves a .zip for the Interactive Tree Of Life (itol.embl.de): the tree, with simple ids, and annotation files for the names, the coloured clades (as coloured ranges), name colours and bold names, the groups as a colour strip with a legend, and the marks as symbols. Upload the tree in iTOL, then drag the files onto it; the README in the .zip explains each file.</p>
+<p><strong>Methods report (PDF)</strong> writes a summary of how the tree was made, for your notes or the methods of a paper: the sequences and their sources, the list of steps (searches, BLAST settings, filters, near-duplicates), the alignment (program, method, size, trimming), the tree (method, model, support, run time and command), the program versions, the references of the programs and models used (from <em>How to cite</em>), and the tree as shown.</p>
+<p><strong>Results (.zip)…</strong> (the <em>Results</em> button at the top, or <em>Export and styles</em>) saves everything in one file, sorted into folders. Tick what to include; PhyloSense remembers your choice.</p>
+<ul>
+<li><em>Sequences</em>: all sequences and the selected ones (FASTA); the sequence table (CSV with names, lengths, accessions, organisms, groups and taxonomy, marks and checks).</li>
+<li><em>Searches and BLAST</em>: the hits of the last ten searches and BLAST runs (CSV, with identity, coverage and E-values for BLAST).</li>
+<li><em>Alignment</em>: FASTA, the trimmed alignment used for trees (FASTA and PHYLIP), the identity table (CSV) and an overview picture of the whole alignment.</li>
+<li><em>Trees</em>: the tree shown as Newick and for FigTree, the iTOL files, all trees of the session, and the IQ-TREE reports and logs.</li>
+<li><em>Figures and report</em>: the tree figure (SVG, and PNG at 300 dpi, with the <em>Figure for a paper</em> settings; very tall trees get a lower resolution, because browsers cannot make larger pictures), the methods report and the session file.</li>
+</ul>
+<p>A README.txt in the .zip describes the files.</p>
 <h2 id="g-sessions-autosave-and-installing">Sessions, autosave and installing</h2>
 <ul>
-<li><strong>Save</strong> stores everything of the session you are in (sequences, groups table, alignment, all trees, colours, domains, ancestral residues and settings) in one file. The first time, PhyloSense asks which kind of file to make:</li>
+<li><strong>Save</strong> stores everything of the session you are in (sequences, groups table, alignment, all trees, colours, marks, filters, domains, ancestral residues, the list of steps and the build settings) in one file. The first time, PhyloSense asks which kind of file to make:</li>
 </ul>
 <div class="gtable"><table>
 <thead>
@@ -460,6 +531,9 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 <li><strong>EMBL-EBI Job Dispatcher</strong> (runs BLAST): Madeira F, Madhusoodanan N, Lee J, Eusebi A, Niewielska A, Tivey ARN, Lopez R, Butcher S (2024) The EMBL-EBI Job Dispatcher sequence analysis tools framework in 2024. <em>Nucleic Acids Res</em> 52(W1):W521–W525. doi:10.1093/nar/gkae241</li>
 <li><strong>Pfam</strong> (protein domains): Paysan-Lafosse T, Andreeva A, Blum M, et al. (2025) The Pfam protein families database: embracing AI/ML. <em>Nucleic Acids Res</em> 53(D1):D523–D534. doi:10.1093/nar/gkae997</li>
 <li><strong>UniProt</strong> (sequences, taxonomy, UniParc): The UniProt Consortium (2025) UniProt: the Universal Protein Knowledgebase in 2025. <em>Nucleic Acids Res</em> 53(D1):D609–D617. doi:10.1093/nar/gkae1010</li>
+<li><strong>CD-HIT</strong> (the identity used to find near-duplicates; PhyloSense uses the same rule, not the CD-HIT program): Li W, Godzik A (2006) Cd-hit: a fast program for clustering and comparing large sets of protein or nucleotide sequences. <em>Bioinformatics</em> 22(13):1658–1659. doi:10.1093/bioinformatics/btl158</li>
+<li><strong>Robinson–Foulds distance</strong>: Robinson DF, Foulds LR (1981) Comparison of phylogenetic trees. <em>Math Biosci</em> 53(1–2):131–147. doi:10.1016/0025-5564(81)90043-2</li>
+<li><strong>iTOL</strong> (if you finish your figure there): Letunic I, Bork P (2024) Interactive Tree of Life (iTOL) v6: recent updates to the phylogenetic tree display and annotation tool. <em>Nucleic Acids Res</em> 52(W1):W78–W82. doi:10.1093/nar/gkae268</li>
 </ul>
 <p>Substitution models (cite the one in your <em>Run details</em>):</p>
 <ul>
@@ -483,13 +557,18 @@ PBP1A_Bsubti_P39793,PBP1A,Bacillota,0.5
 <li><strong>Domain (Pfam)</strong>: a conserved part of a protein with its own fold and often its own function; Pfam groups domains into families.</li>
 <li><strong>E-value</strong>: in BLAST, the number of hits at least this good expected by chance in a database of this size; smaller is more significant.</li>
 <li><strong>Gamma (+G)</strong>: lets some sites evolve faster than others, which is almost always the case.</li>
+<li><strong>Identity (pairwise)</strong>: the percentage of aligned positions at which two sequences have the same residue.</li>
 <li><strong>Homolog / ortholog / paralog</strong>: homologs share an ancestor; orthologs were separated by a speciation, paralogs by a gene duplication.</li>
 <li><strong>Log-likelihood</strong>: how probable the data are under a tree and model; higher (closer to zero) is better for the same data.</li>
 <li><strong>Model (substitution model)</strong>: the rules for how residues change over time, such as LG for proteins or GTR for DNA.</li>
 <li><strong>Newick</strong>: the standard text format for trees, for example <code>((A:0.1,B:0.2):0.05,C:0.3);</code>.</li>
 <li><strong>Outgroup</strong>: sequences known to lie outside the group of interest, used to place the root.</li>
+<li><strong>Near-duplicates</strong>: sequences so similar (for example 95% identical or more) that keeping one of them is enough for the tree.</li>
 <li><strong>Polytomy</strong>: a node with more than two branches; an unresolved part of the tree.</li>
+<li><strong>Robinson–Foulds distance</strong>: the number of splits found in only one of two trees; 0 means the same branching order.</li>
 <li><strong>Root</strong>: the common ancestor of all sequences in the tree.</li>
 <li><strong>SH-aLRT / SH-like support</strong>: fast tests of whether a branch is better than its nearest alternatives.</li>
+<li><strong>Split</strong>: the division of the tips into two sets by one branch of a tree.</li>
 <li><strong>Substitutions per site</strong>: the unit of branch lengths; the estimated number of changes per alignment column.</li>
+<li><strong>Tanglegram</strong>: two trees drawn face to face, with lines joining the same sequences or organisms.</li>
 </ul>

@@ -1,4 +1,4 @@
-# PhyloSense 2.4 (source) — Align. Analyze. Visualize.
+# PhyloSense 2.5 (source) — Align. Analyze. Visualize.
 
 PhyloSense builds phylogenetic trees from protein, DNA or protein-coding DNA
 sequences. Alignment, trimming, tree building and drawing all run inside the
@@ -10,6 +10,20 @@ search with to EMBL-EBI; *Protein domains* sends only checksums of the proteins 
 Earlier versions were called Cladex. What changed is in `CHANGELOG.md` of the
 GitHub kit; how to use every option is in `docs/GUIDE.md` (also built into the app
 as the **Guide** button).
+
+## New in 2.5
+
+- **Sequences page**: filters (taxonomy and other fields; keep, leave out, select,
+  mark or remove), near-duplicate removal at a chosen identity, undo, and a list of
+  steps kept with each session.
+- **Tree page**: marks for sequences of interest, collapse clades by group, open a
+  clade as a new session, leave out or remove sequences from the tree menu,
+  tanglegrams with the Robinson–Foulds distance, and an identity table.
+- **Export**: multi-panel figures, FigTree NEXUS and iTOL files with colours, a
+  methods report (PDF) and a results .zip; build settings per session; Windows
+  notifications for long jobs.
+- New code files: `src/comparekit.js` (tree comparison, identity, near-duplicates)
+  and `src/filekit.js` (.zip, CSV and PDF writing, without extra libraries).
 
 ## New in 2.4
 
@@ -103,6 +117,8 @@ on a website.
 | `src/app.js` | Everything the page does |
 | `src/tree.js` | Reading, rooting, editing and drawing trees |
 | `src/alnkit.js` | Alignment colours, sequence logo, numbering and motif search |
+| `src/comparekit.js` | Comparing trees (Robinson–Foulds distance, tanglegrams), the identity table and near-duplicate groups |
+| `src/filekit.js` | Writing .zip, CSV and PDF files (no extra libraries) |
 | `src/workers/` | Small scripts that run each program in the background, so the page never freezes |
 | `src/guide.html` | The in-app guide, made from `docs/GUIDE.md` by `tools/make_guide.py` |
 | `docs/GUIDE.md` | The guide (edit this one) |

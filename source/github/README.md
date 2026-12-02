@@ -24,7 +24,9 @@ MAFFT alignment · FastTree and IQ-TREE trees · publication figures · nothing 
 - **Build trees** with Neighbor-Joining (seconds), FastTree 2.2 (approximate maximum likelihood) or IQ-TREE 3.1.4 (ModelFinder, ultrafast bootstrap, SH-aLRT), with live progress; run several IQ-TREE searches side by side on several processor cores and keep the best. Or **open a Newick or Nexus tree** made elsewhere.
 - **Colour by taxonomy**: one click looks up the lineage (domain to species) of every sequence at UniProt or NCBI.
 - **Visualise**: rectangular, circular, half-circle and unrooted layouts; curved branches; clade wedges and bands; 24 colour palettes (colour-blind safe, journal styles, chart and slide colours); clade names kept apart; support dots; group rings, bars and heatmaps; an alignment window and **Pfam domain diagrams** beside the tree; **ancestral residues** at a motif on every inner node.
-- **Export** publication figures (SVG, PDF, PNG at 300 or 600 dpi, journal column widths), Newick files, and a methods text with program versions.
+- **Filter and tidy**: include or exclude sequences by taxonomy, organism, length or other fields; remove near-duplicates at an identity you choose (for example 95%); undo; mark your sequences of interest.
+- **Compare**: two trees face to face (tanglegram) with the Robinson–Foulds distance, and a pairwise identity table in tree order.
+- **Export** publication figures (SVG, PDF, PNG at 300 or 600 dpi, journal column widths) and multi-panel figures with panel letters; Newick, FigTree (NEXUS) and iTOL files with colours; a methods report (PDF) with every setting, version and reference; and all results in one .zip.
 - **Work on several sessions at once**, each in its own tab; an alignment, tree or BLAST search keeps running while you work in another session, and a large notice shows what is running, for how long, with Stop and Show buttons.
 - **Keep your work**: save a session as a small `.phylosense` file, or as a **double-click `.html` file** that opens PhyloSense with your session on any computer, without installing anything. Recent sessions are also kept automatically in the browser and listed on the Home screen.
 - **Tidy options**: every setting sits in a left panel, grouped in categories that open and close, so the tree keeps the room.
@@ -53,6 +55,8 @@ The **Guide** button in the app (and [docs/GUIDE.md](docs/GUIDE.md)) explains ev
 | ![Home screen](assets/screenshots/home.png) | ![Sequences](assets/screenshots/sequences.png) | ![Alignment](assets/screenshots/alignment.png) |
 | **The Tree page: options panel and two sessions in tabs** | **Rectangular tree with taxonomy** | **Pfam domains and ancestral residues at the SxxK motif** |
 | ![The Tree page with the options panel and session tabs](assets/screenshots/workspace.png) | ![Tree](assets/screenshots/tree-rect.png) | ![Protein domains and ancestral residues](assets/screenshots/tree-domains.png) |
+| **Filtering sequences by taxonomy and length** | **Two trees compared, with the Robinson–Foulds distance** | **A multi-panel figure: tree and identity table** |
+| ![Filtering sequences by taxonomy and length](assets/screenshots/filter.png) | ![A FastTree and a Neighbor-Joining tree face to face, with lines joining the same sequences](assets/screenshots/compare.png) | ![A multi-panel figure with a tree and an identity table](assets/screenshots/panels.png) |
 
 ## Privacy
 

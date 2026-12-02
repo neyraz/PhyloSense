@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.5 (2 December 2026)
+
+**Sequences page**
+- **Filter sequences**: rules on taxonomy (any column of the groups table, such as *Phylum* or *Genus*), organism, name, description, accession, source, length, checks or marks, combined with *all* or *any*. Then **keep only**, **leave out**, **select**, **mark** or **remove** the matching sequences, or show only the matching rows.
+- **Remove near-duplicates…**: groups sequences at an identity you choose (for example 95%, counted over the shorter sequence as in CD-HIT) and keeps the longest (or first) of each group; marked sequences and the BLAST query are always kept.
+- **Undo** for changes to the list of sequences; sequences added later stay.
+- A **list of steps** is kept with each session (sequences added, searches and BLAST settings, taxonomy, groups tables, filters, near-duplicates).
+
+**Tree page**
+- **Mark sequences of interest** with a star, circle, square, triangle or diamond, in your own colours, with bold names if you like and a legend entry (for example *This study*).
+- **Collapse clades by group** into named triangles such as *Rhizobium (45)*, and **Expand all**.
+- From the tree menu: **Open this clade in a new session** (with its part of the alignment and the clade as a tree), **Leave out of the next alignment**, **Remove from this tree**.
+- **Compare two trees**: a tanglegram with lines joining the same sequences or organisms (also between sessions), branches turned to reduce crossing lines, and the **Robinson–Foulds distance**.
+- **Identity table**: pairwise identity as a heatmap in tree or alignment order; CSV, SVG and PNG.
+
+**Export**
+- **Multi-panel figure**: two to four trees, identity tables or comparisons with panel letters (A, B…), at journal widths; SVG, PDF and PNG.
+- **FigTree (NEXUS)** with the colours of names and clades, and **iTOL files** (tree, labels, coloured ranges, colour strip with legend, marks as symbols).
+- **Methods report (PDF)**: every step and setting, program versions, references and the tree.
+- **Results (.zip)**: input FASTA, sequence table, BLAST and search results, alignments, identity table, trees, figures, the report and the session in one file.
+
+**Other**
+- Build settings (method, model, bootstrap, seed, cores, alignment method) are saved with each session.
+- An optional **Windows notification** when a job of more than 15 seconds ends while you work in another window.
+
 ## 2.4 (1 December 2026)
 
 - A **large notice in the middle of the screen** while BLAST, an alignment, a tree build or another job runs, in any session: what runs and where, what it is doing, the time so far, a progress bar, and **Show** and **Stop** buttons. **Hide** shrinks it to a small button at the bottom right. When a job ends, the notice shows the result for a few seconds.
