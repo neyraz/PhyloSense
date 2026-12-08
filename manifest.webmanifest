@@ -2,7 +2,7 @@
   "name": "PhyloSense",
   "short_name": "PhyloSense",
   "description": "Align. Analyze. Visualize. Phylogenetic trees from DNA and protein sequences, in your browser.",
-  "id": "./",
+  "id": "phylosense",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
